@@ -2,6 +2,7 @@
 const express = require('express');
 const { all, get, run, tx, hashPassword } = require('../db');
 const { allocateTeacherId, generateTemporaryPassword } = require('../lib/account-provisioning');
+const { storeTemporaryPassword } = require('../lib/credential-vault');
 const portal = require('../lib/portal');
 const { requireRole } = require('../lib/auth');
 const {
@@ -171,13 +172,15 @@ router.post('/admin/users', superOnly, async (req, res) => {
   if (await get('SELECT id FROM users WHERE lower(email) = ?', email)) { res.flash('danger', 'That email address is already registered.'); return res.redirect('/admin/users'); }
   const password = generateTemporaryPassword();
   let teacherId = null;
+  let userId;
   await tx(async () => {
     if (role === 'teacher') teacherId = await allocateTeacherId(new Date().getFullYear());
-    await run(
+    userId = Number((await run(
       `INSERT INTO users (name, email, password_hash, role, phone, teacher_id, must_change_password)
        VALUES (?, ?, ?, ?, ?, ?, 1)`,
       name, email, hashPassword(password), role, b.phone || null, teacherId
-    );
+    )).lastInsertRowid);
+    await storeTemporaryPassword(userId, password, req.user.id);
   });
   await portal.audit(req.user, 'user_created', `${name} <${email}> as ${role}${teacherId ? ` (${teacherId})` : ''}`);
   res.set('Cache-Control', 'no-store');
@@ -210,10 +213,13 @@ router.post('/admin/users/:id/action', superOnly, async (req, res) => {
       res.flash('danger', 'Enter a new password of at least 12 characters.');
       return res.redirect('/admin/users');
     }
-    await run(
-      'UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?',
-      hashPassword(password), id
-    );
+    await tx(async () => {
+      await run(
+        'UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?',
+        hashPassword(password), id
+      );
+      await storeTemporaryPassword(id, password, req.user.id);
+    });
     res.flash('ok', `Password reset for ${u.name}.`);
   }
   await portal.audit(req.user, `user_${req.body.action}`, `${u.name} (#${id})`);

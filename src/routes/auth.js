@@ -1,7 +1,8 @@
 'use strict';
 const express = require('express');
-const { get, run, verifyPassword, hashPassword } = require('../db');
+const { get, run, tx, verifyPassword, hashPassword } = require('../db');
 const { createSession, destroySession, homeFor } = require('../lib/auth');
+const { removeTemporaryPassword } = require('../lib/credential-vault');
 const portal = require('../lib/portal');
 
 const router = express.Router();
@@ -103,10 +104,13 @@ router.post('/change-password', async (req, res) => {
       required: Boolean(req.user.must_change_password),
     });
   }
-  await run(
-    'UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?',
-    hashPassword(next), req.user.id
-  );
+  await tx(async () => {
+    await run(
+      'UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?',
+      hashPassword(next), req.user.id
+    );
+    await removeTemporaryPassword(req.user.id);
+  });
   await portal.audit(req.user, 'password_changed', 'Password updated');
   res.flash('ok', 'Your password has been updated successfully.');
   res.redirect(homeFor(req.user));

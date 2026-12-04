@@ -5,6 +5,9 @@ const portal = require('../lib/portal');
 const { requireRole, requirePermission } = require('../lib/auth');
 const { formatRegNo, nextRegNo, parseRegNo, recordRegNo } = require('../lib/regno');
 const { allocateTeacherId, generateTemporaryPassword } = require('../lib/account-provisioning');
+const {
+  decryptTemporaryPassword, storeTemporaryPassword,
+} = require('../lib/credential-vault');
 
 const router = express.Router();
 const manage = requireRole('principal', 'superadmin');
@@ -642,9 +645,27 @@ router.get('/manage/students/new', studentsCreate, async (req, res) => {
   const defaultEntryYear = currentSession
     ? Number(String(currentSession.start_date).slice(0, 4))
     : new Date().getFullYear();
+  let classes = await portal.classesList();
+  let classId = 0;
+  if (req.user.role === 'teacher') {
+    classes = await all(
+      `SELECT DISTINCT c.id, c.name, c.level, c.section, c.form_master
+         FROM teacher_assignments ta JOIN classes c ON c.id = ta.class_id
+        WHERE ta.teacher_id = ? ORDER BY c.name`,
+      req.user.id
+    );
+    if (!classes.length) {
+      return res.status(403).render('error', {
+        layout: 'layouts/app', pageTitle: 'No assigned class', title: 'No assigned class',
+        message: 'You need an assigned class before you can register students. Contact the Principal.',
+        status: 403,
+      });
+    }
+    classId = Number(classes[0].id);
+  }
   res.render('portal/principal/students', {
     layout: 'layouts/app', pageTitle: 'Register Student', topbarTitle: 'Register Student',
-    students: [], classes: await portal.classesList(), classId: 0, q: '', defaultEntryYear, createOnly: true,
+    students: [], classes, classId, q: '', defaultEntryYear, createOnly: true,
   });
 });
 
@@ -653,6 +674,15 @@ router.post('/manage/students', studentsCreate, async (req, res) => {
   const name = String(b.full_name || '').trim();
   const classId = Number(b.class_id);
   const returnTo = req.user.permissions.includes('students.view') ? '/manage/students' : '/manage/students/new';
+  if (req.user.role === 'teacher'
+      && !await get('SELECT 1 AS ok FROM teacher_assignments WHERE teacher_id = ? AND class_id = ? LIMIT 1',
+        req.user.id, classId)) {
+    return res.status(403).render('error', {
+      layout: 'layouts/app', pageTitle: 'Class access denied', title: 'Class access denied',
+      message: 'Teachers can register students only in their assigned classes. Contact the Principal if this class is missing.',
+      status: 403,
+    });
+  }
   if (!name || !classId || !await get('SELECT id FROM classes WHERE id = ?', classId)) {
     res.flash('danger', 'Student name and a valid class are required.');
     return res.redirect(returnTo);
@@ -712,6 +742,7 @@ router.post('/manage/students', studentsCreate, async (req, res) => {
          VALUES (?, ?, ?, ?, 1)`,
         name, email, hashPassword(password), 'student'
       )).lastInsertRowid);
+      await storeTemporaryPassword(userId, password, req.user.id);
     }
     await run(`INSERT INTO students (user_id, reg_no, entry_year, full_name, class_id, gender, date_of_birth, guardian_name, guardian_phone, address)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -720,20 +751,10 @@ router.post('/manage/students', studentsCreate, async (req, res) => {
     await recordRegNo(entryYear, parsedRegNo.serial);
   });
   await portal.audit(req.user, 'student_created', `${name} (${regNo})`);
-  if (userId) {
-    res.set('Cache-Control', 'no-store');
-    return res.render('portal/account-created', {
-      layout: 'layouts/app',
-      pageTitle: 'Student Account Created',
-      topbarTitle: 'Student Account Created',
-      createdAccount: {
-        name, role: 'student', email, regNo, loginId: regNo, password,
-      },
-      returnUrl: returnTo,
-    });
-  }
-  res.flash('ok', `${name} registered with registration number ${regNo}.`);
-  res.redirect(returnTo);
+  res.flash('ok', userId
+    ? `${name} registered as ${regNo}. The temporary password is saved for the Principal and SuperAdmin.`
+    : `${name} registered with registration number ${regNo}.`);
+  res.redirect(req.user.role === 'teacher' ? `/teacher/results?class=${classId}` : returnTo);
 });
 
 router.get('/manage/teachers', manage, async (req, res) => {
@@ -766,11 +787,12 @@ router.post('/manage/teachers', manage, async (req, res) => {
   let teacherId;
   await tx(async () => {
     teacherId = await allocateTeacherId(year);
-    await run(
+    const userId = Number((await run(
       `INSERT INTO users (name, email, password_hash, role, phone, teacher_id, must_change_password)
        VALUES (?, ?, ?, 'teacher', ?, ?, 1)`,
       name, email, hashPassword(password), phone || null, teacherId
-    );
+    )).lastInsertRowid);
+    await storeTemporaryPassword(userId, password, req.user.id);
   });
   await portal.audit(req.user, 'teacher_created', `${name} (${teacherId})`);
   res.set('Cache-Control', 'no-store');
@@ -782,6 +804,36 @@ router.post('/manage/teachers', manage, async (req, res) => {
       name, role: 'teacher', email, teacherId, loginId: teacherId, password,
     },
     returnUrl: '/manage/teachers',
+  });
+});
+
+router.get('/manage/temporary-passwords', manage, async (req, res) => {
+  const rows = await all(
+    `SELECT tc.user_id, tc.password_ciphertext, tc.password_nonce, tc.password_tag, tc.created_at,
+            u.name, u.email, u.role, u.teacher_id, u.status, st.reg_no,
+            COALESCE(st.reg_no, u.teacher_id, u.email) AS login_id
+       FROM temporary_credentials tc
+       JOIN users u ON u.id = tc.user_id
+       LEFT JOIN students st ON st.user_id = u.id
+      WHERE u.must_change_password = 1
+      ORDER BY tc.created_at DESC, u.name`
+  );
+  const credentials = rows.map((row) => ({
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    status: row.status,
+    loginId: row.login_id,
+    password: decryptTemporaryPassword(row),
+    createdAt: row.created_at,
+  }));
+  res.set('Cache-Control', 'no-store, private');
+  await portal.audit(req.user, 'temporary_credentials_viewed', `${credentials.length} temporary credential(s) viewed`);
+  res.render('portal/principal/temporary-passwords', {
+    layout: 'layouts/app',
+    pageTitle: 'Temporary Passwords',
+    topbarTitle: 'Temporary Passwords',
+    credentials,
   });
 });
 

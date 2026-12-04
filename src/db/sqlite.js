@@ -75,6 +75,15 @@ function migrate() {
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS temporary_credentials (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    password_ciphertext TEXT NOT NULL,
+    password_nonce TEXT NOT NULL,
+    password_tag TEXT NOT NULL,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS teacher_id_sequences (
     entry_year INTEGER PRIMARY KEY,
     last_serial INTEGER NOT NULL
@@ -612,7 +621,7 @@ function wipeAll() {
   const tables = ['permission_denials', 'permission_grants', 'result_pins', 'term_summaries', 'results', 'admissions', 'contact_messages',
     'announcements', 'audit_log', 'teacher_assignments', 'class_subjects', 'students',
     'student_reg_sequences', 'student_reg_allocations', 'teacher_id_sequences',
-    'terms', 'academic_sessions', 'subjects', 'classes', 'sessions_tbl', 'users', 'settings'];
+    'terms', 'academic_sessions', 'subjects', 'classes', 'sessions_tbl', 'temporary_credentials', 'users', 'settings'];
   db.exec('PRAGMA foreign_keys = OFF;');
   for (const t of tables) {
     try { db.exec(`DELETE FROM ${t}`); } catch (_) { /* table may not exist yet */ }

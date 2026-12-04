@@ -65,10 +65,13 @@ function normalizeQuery(query, isRun = false) {
   text = placeholders(text)
     .replace(/datetime\('now'\)/gi, 'CURRENT_TIMESTAMP::text')
     .replace(/\bLIKE\b/gi, 'ILIKE')
-    .replace(/MAX\(\s*last_serial\s*,\s*excluded\.last_serial\s*\)/gi,
-      'GREATEST(last_serial, excluded.last_serial)')
     .replace(/instr\(\s*([a-z_]+)\s*,\s*(\$\d+)\s*\)\s*>\s*0/gi,
       'POSITION($2 IN $1) > 0');
+  const insertTarget = text.match(/^\s*INSERT\s+INTO\s+([a-z_][a-z0-9_]*)/i);
+  if (insertTarget) {
+    text = text.replace(/MAX\(\s*last_serial\s*,\s*excluded\.last_serial\s*\)/gi,
+      `GREATEST(${insertTarget[1]}.last_serial, excluded.last_serial)`);
+  }
   if (ignoreConflict && !/ON\s+CONFLICT/i.test(text)) text += ' ON CONFLICT DO NOTHING';
   if (isRun && /^\s*INSERT\b/i.test(text) && !/\bRETURNING\b/i.test(text)) text += ' RETURNING *';
   return text;
@@ -114,6 +117,11 @@ async function migrateSchema() {
       role TEXT NOT NULL CHECK (role IN ('superadmin','principal','teacher','student')),
       teacher_id TEXT, must_change_password INTEGER NOT NULL DEFAULT 0,
       phone TEXT, status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text))`,
+    `CREATE TABLE IF NOT EXISTS temporary_credentials (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      password_ciphertext TEXT NOT NULL, password_nonce TEXT NOT NULL, password_tag TEXT NOT NULL,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text))`,
     `CREATE TABLE IF NOT EXISTS teacher_id_sequences (
       entry_year INTEGER PRIMARY KEY, last_serial INTEGER NOT NULL)`,

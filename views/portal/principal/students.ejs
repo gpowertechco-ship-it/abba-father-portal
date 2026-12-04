@@ -69,7 +69,16 @@
     <div class="form-grid">
       <div class="field"><label>Full Name *</label><input name="full_name" required></div>
       <div class="field"><label>Class *</label>
-        <select name="class_id" required><% classes.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }); %></select>
+        <% if (currentUser.role === 'teacher' && classes.length === 1) { %>
+          <input value="<%= classes[0].name %>" readonly>
+          <input type="hidden" name="class_id" value="<%= classes[0].id %>">
+          <small class="muted">Your assigned class is selected automatically.</small>
+        <% } else { %>
+          <select name="class_id" required>
+            <% classes.forEach((c) => { %><option value="<%= c.id %>" <%= Number(classId) === Number(c.id) ? 'selected' : '' %>><%= c.name %></option><% }); %>
+          </select>
+          <% if (currentUser.role === 'teacher') { %><small class="muted">Only your assigned classes are available.</small><% } %>
+        <% } %>
       </div>
       <div class="field"><label>Year of entry *</label><input type="number" name="entry_year" min="1000" max="9999" value="<%= defaultEntryYear %>" required></div>
       <div class="field"><label>Registration Number</label><input name="reg_no" placeholder="AF/26/001"><small class="muted">Leave blank to auto-generate.</small></div>
@@ -83,7 +92,7 @@
           <label for="create_account">Create a student portal account and generate a temporary password</label></div>
       </div>
       <div class="field"><label>Account Email</label><input type="email" name="email" placeholder="student@example.com"><small class="muted">Required when creating a portal account.</small></div>
-      <div class="field full"><small class="muted">The generated school registration number is the login name. A one-time temporary password will be shown after registration and must be changed at first sign-in.</small></div>
+      <div class="field full"><small class="muted">The generated school registration number is the login name. The temporary password is stored securely for the Principal and SuperAdmin until the student changes it at first sign-in.</small></div>
     </div>
     <button class="btn">Register student</button>
   </form>

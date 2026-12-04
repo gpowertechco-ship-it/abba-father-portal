@@ -38,6 +38,13 @@ PostgreSQL schema migrations at startup. When the database has no users, configu
 production bootstrap creates only that SuperAdmin and the empty school catalogue.
 It does not create the local demo accounts or reset an existing database.
 
+Set `TEMP_PASSWORD_VAULT_KEY` to a base64-encoded random 32-byte key in production
+and preview environments (generate one with
+`node -p "require('node:crypto').randomBytes(32).toString('base64')"`). The Principal
+and SuperAdmin can view encrypted-at-rest temporary passwords until an account owner
+changes their password. Keep this key stable; changing it without re-encrypting the
+vault makes saved passwords unreadable.
+
 `npm run seed` is for local SQLite development only; it does not wipe a Postgres
 database.
 
