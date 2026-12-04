@@ -4,10 +4,13 @@
     <p>Subject teacher &middot; <%= list.length %> class/subject assignment(s)</p>
   </div>
   <div class="btn-row">
-    <% if (can('students.create') && !can('students.view')) { %><a class="btn btn--ghost btn--sm" href="/manage/students/new">Register student</a><% } %>
+    <a class="btn btn--ghost btn--sm" href="/manage/students/new">Register student</a>
     <a class="btn btn--sm" href="/teacher/results">Enter results</a>
   </div>
 </div>
+<% if (!can('students.create')) { %>
+  <p class="muted">Student registration requires the SuperAdmin to grant you the "Register students" permission.</p>
+<% } %>
 <% if (['students.view', 'students.create', 'students.edit', 'classes.create', 'classes.edit', 'subjects.create'].some((permission) => can(permission))) { %>
   <div class="alert alert--info"><strong>Access granted by SuperAdmin</strong>Your account has additional record-management permissions.</div>
 <% } %>

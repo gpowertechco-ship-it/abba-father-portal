@@ -113,7 +113,9 @@ function requirePermission(permission) {
     if (!can(req.user, permission)) {
       return res.status(403).render('error', {
         title: 'Access denied',
-        message: 'Your account does not have permission to view this page.',
+        message: permission === 'students.create'
+          ? 'Student registration is restricted. Ask the SuperAdmin to grant you the "Register students" permission under Access Permissions.'
+          : 'Your account does not have permission to view this page.',
         status: 403,
       });
     }
