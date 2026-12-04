@@ -51,7 +51,7 @@ router.get('/principal', manage, async (req, res) => {
        FROM teacher_assignments ta
        JOIN classes c ON c.id = ta.class_id JOIN subjects s ON s.id = ta.subject_id
        LEFT JOIN students st ON st.class_id = ta.class_id AND st.status = 'active'
-      GROUP BY ta.class_id, ta.subject_id ORDER BY c.name, s.name`,
+      GROUP BY ta.class_id, ta.subject_id, c.name, s.name ORDER BY c.name, s.name`,
     term ? term.id : 0
   );
   res.render('portal/principal/dashboard', {
