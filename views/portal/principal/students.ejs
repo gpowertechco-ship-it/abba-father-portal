@@ -79,11 +79,11 @@
       <div class="field"><label>Guardian Phone</label><input name="guardian_phone"></div>
       <div class="field"><label>Address</label><input name="address"></div>
       <div class="field full">
-        <div class="checkline"><input type="checkbox" id="create_account" name="create_account" value="yes">
-          <label for="create_account">Create a student portal account</label></div>
+        <div class="checkline"><input type="checkbox" id="create_account" name="create_account" value="yes" checked>
+          <label for="create_account">Create a student portal account and generate a temporary password</label></div>
       </div>
-      <div class="field"><label>Account Email</label><input type="email" name="email" placeholder="student@example.com"></div>
-      <div class="field"><label>Temporary Password (12+ characters)</label><input name="password" minlength="12" placeholder="Set a secure temporary password"></div>
+      <div class="field"><label>Account Email</label><input type="email" name="email" placeholder="student@example.com"><small class="muted">Required when creating a portal account.</small></div>
+      <div class="field full"><small class="muted">The generated school registration number is the login name. A one-time temporary password will be shown after registration and must be changed at first sign-in.</small></div>
     </div>
     <button class="btn">Register student</button>
   </form>

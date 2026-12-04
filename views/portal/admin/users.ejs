@@ -5,11 +5,12 @@
 
 <div class="table-wrap">
   <table class="data">
-    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th>Status</th><th>Created</th><th></th></tr></thead>
+    <thead><tr><th>Name</th><th>School ID</th><th>Email</th><th>Role</th><th>Phone</th><th>Status</th><th>Created</th><th></th></tr></thead>
     <tbody>
       <% users.forEach((u) => { %>
         <tr>
           <td><strong><%= u.name %></strong></td>
+          <td><code><%= u.teacher_id || '—' %></code></td>
           <td class="tiny"><%= u.email %></td>
           <td><span class="badge badge--info"><%= u.role %></span></td>
           <td class="tiny"><%= u.phone || '—' %></td>
@@ -29,8 +30,8 @@
               </form>
               <form method="post" action="/admin/users/<%= u.id %>/action" class="actions">
                 <input type="hidden" name="action" value="reset-password">
-                <input type="password" name="password" minlength="12" required placeholder="New password" aria-label="New password for <%= u.name %>">
-                <button class="btn btn--sm btn--ghost">Set password</button>
+                <input type="password" name="password" minlength="12" required placeholder="New temporary password" aria-label="New temporary password for <%= u.name %>">
+                <button class="btn btn--sm btn--ghost">Reset password</button>
               </form>
             </div>
           </td>
@@ -41,15 +42,15 @@
 </div>
 
 <div class="card card--pad" id="new-user" style="margin-top:1.5rem">
-  <h3>Create an Account</h3>
+  <h3>Create a Staff Account</h3>
+  <p class="muted">A simple, randomly generated temporary password will be shown once and must be changed at first sign-in.</p>
   <form method="post" action="/admin/users" class="form-grid" style="margin-top:.8rem">
     <div class="field"><label>Full Name *</label><input name="name" required></div>
     <div class="field"><label>Email *</label><input type="email" name="email" required></div>
     <div class="field"><label>Role</label>
-      <select name="role"><option value="teacher">Teacher</option><option value="principal">Principal</option><option value="superadmin">SuperAdmin</option><option value="student">Student</option></select>
+      <select name="role"><option value="teacher">Teacher</option><option value="principal">Principal</option><option value="superadmin">SuperAdmin</option></select>
     </div>
     <div class="field"><label>Phone</label><input name="phone"></div>
-    <div class="field"><label>Password (12+ characters) *</label><input name="password" required minlength="12"></div>
     <div class="field" style="display:flex;align-items:flex-end"><button class="btn btn--sm">Create account</button></div>
   </form>
 </div>

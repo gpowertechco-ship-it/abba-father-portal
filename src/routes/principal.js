@@ -4,6 +4,7 @@ const { all, get, run, tx, hashPassword, setting } = require('../db');
 const portal = require('../lib/portal');
 const { requireRole, requirePermission } = require('../lib/auth');
 const { formatRegNo, nextRegNo, parseRegNo, recordRegNo } = require('../lib/regno');
+const { allocateTeacherId, generateTemporaryPassword } = require('../lib/account-provisioning');
 
 const router = express.Router();
 const manage = requireRole('principal', 'superadmin');
@@ -690,10 +691,11 @@ router.post('/manage/students', studentsCreate, async (req, res) => {
     return res.redirect(returnTo);
   }
   let userId = null;
-  if (b.create_account === 'yes' && b.email) {
-    const email = String(b.email).trim().toLowerCase();
-    if (String(b.password || '').length < 12) {
-      res.flash('danger', 'Set a temporary password of at least 12 characters for the student account.');
+  const createAccount = b.create_account === 'yes';
+  const email = String(b.email || '').trim().toLowerCase();
+  if (createAccount) {
+    if (!email) {
+      res.flash('danger', 'Enter an account email or uncheck portal account creation.');
       return res.redirect(returnTo);
     }
     if (await get('SELECT id FROM users WHERE lower(email) = ?', email)) {
@@ -701,11 +703,14 @@ router.post('/manage/students', studentsCreate, async (req, res) => {
       return res.redirect(returnTo);
     }
   }
+  const password = createAccount ? generateTemporaryPassword() : null;
   await tx(async () => {
-    if (b.create_account === 'yes' && b.email) {
-      const email = String(b.email).trim().toLowerCase();
-      userId = Number((await run('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
-        name, email, hashPassword(b.password), 'student')).lastInsertRowid);
+    if (createAccount) {
+      userId = Number((await run(
+        `INSERT INTO users (name, email, password_hash, role, must_change_password)
+         VALUES (?, ?, ?, ?, 1)`,
+        name, email, hashPassword(password), 'student'
+      )).lastInsertRowid);
     }
     await run(`INSERT INTO students (user_id, reg_no, entry_year, full_name, class_id, gender, date_of_birth, guardian_name, guardian_phone, address)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -714,8 +719,69 @@ router.post('/manage/students', studentsCreate, async (req, res) => {
     await recordRegNo(entryYear, parsedRegNo.serial);
   });
   await portal.audit(req.user, 'student_created', `${name} (${regNo})`);
-  res.flash('ok', `${name} registered with registration number ${regNo}${userId ? ' and a portal account' : ''}.`);
+  if (userId) {
+    res.set('Cache-Control', 'no-store');
+    return res.render('portal/account-created', {
+      layout: 'layouts/app',
+      pageTitle: 'Student Account Created',
+      topbarTitle: 'Student Account Created',
+      createdAccount: {
+        name, role: 'student', email, regNo, loginId: regNo, password,
+      },
+      returnUrl: returnTo,
+    });
+  }
+  res.flash('ok', `${name} registered with registration number ${regNo}.`);
   res.redirect(returnTo);
+});
+
+router.get('/manage/teachers', manage, async (req, res) => {
+  res.render('portal/principal/teachers', {
+    layout: 'layouts/app',
+    pageTitle: 'Teachers',
+    topbarTitle: 'Teacher Accounts',
+    teachers: await all(
+      `SELECT id, name, email, teacher_id, phone, status, created_at
+         FROM users WHERE role = 'teacher' ORDER BY name`
+    ),
+  });
+});
+
+router.post('/manage/teachers', manage, async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const phone = String(req.body.phone || '').trim();
+  if (!name || !email) {
+    res.flash('danger', 'Teacher name and email are required.');
+    return res.redirect('/manage/teachers');
+  }
+  if (await get('SELECT id FROM users WHERE lower(email) = ?', email)) {
+    res.flash('danger', 'That email address already has a portal account.');
+    return res.redirect('/manage/teachers');
+  }
+
+  const password = generateTemporaryPassword();
+  const year = new Date().getFullYear();
+  let teacherId;
+  await tx(async () => {
+    teacherId = await allocateTeacherId(year);
+    await run(
+      `INSERT INTO users (name, email, password_hash, role, phone, teacher_id, must_change_password)
+       VALUES (?, ?, ?, 'teacher', ?, ?, 1)`,
+      name, email, hashPassword(password), phone || null, teacherId
+    );
+  });
+  await portal.audit(req.user, 'teacher_created', `${name} (${teacherId})`);
+  res.set('Cache-Control', 'no-store');
+  res.render('portal/account-created', {
+    layout: 'layouts/app',
+    pageTitle: 'Teacher Account Created',
+    topbarTitle: 'Teacher Account Created',
+    createdAccount: {
+      name, role: 'teacher', email, teacherId, loginId: teacherId, password,
+    },
+    returnUrl: '/manage/teachers',
+  });
 });
 
 router.post('/manage/students/:id/update', studentsEdit, async (req, res) => {
@@ -743,7 +809,7 @@ router.get('/manage/classes', studentsView, async (req, res) => {
       subjects: await portal.classSubjects(c.id),
     }))),
     subjects: await portal.subjectsList(),
-    teachers: await all(`SELECT id, name FROM users WHERE role = 'teacher' ORDER BY name`),
+    teachers: await all(`SELECT id, name, teacher_id FROM users WHERE role = 'teacher' ORDER BY name`),
   });
 });
 

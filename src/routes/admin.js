@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const { all, get, run, tx, hashPassword } = require('../db');
+const { allocateTeacherId, generateTemporaryPassword } = require('../lib/account-provisioning');
 const portal = require('../lib/portal');
 const { requireRole } = require('../lib/auth');
 const {
@@ -161,16 +162,36 @@ router.get('/admin/users', superOnly, async (req, res) => {
 router.post('/admin/users', superOnly, async (req, res) => {
   const b = req.body;
   const email = String(b.email || '').trim().toLowerCase();
-  if (!b.name || !email || !b.password || String(b.password).length < 12) {
-    res.flash('danger', 'Name, email and a password of at least 12 characters are required.');
+  const name = String(b.name || '').trim();
+  const role = String(b.role || 'teacher');
+  if (!name || !email || !['teacher', 'principal', 'superadmin'].includes(role)) {
+    res.flash('danger', 'Name, email and a valid staff role are required.');
     return res.redirect('/admin/users');
   }
   if (await get('SELECT id FROM users WHERE lower(email) = ?', email)) { res.flash('danger', 'That email address is already registered.'); return res.redirect('/admin/users'); }
-  await run('INSERT INTO users (name, email, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)',
-    b.name, email, hashPassword(b.password), b.role || 'teacher', b.phone || null);
-  await portal.audit(req.user, 'user_created', `${b.name} <${email}> as ${b.role}`);
-  res.flash('ok', `Account created for ${b.name}.`);
-  res.redirect('/admin/users');
+  const password = generateTemporaryPassword();
+  let teacherId = null;
+  await tx(async () => {
+    if (role === 'teacher') teacherId = await allocateTeacherId(new Date().getFullYear());
+    await run(
+      `INSERT INTO users (name, email, password_hash, role, phone, teacher_id, must_change_password)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      name, email, hashPassword(password), role, b.phone || null, teacherId
+    );
+  });
+  await portal.audit(req.user, 'user_created', `${name} <${email}> as ${role}${teacherId ? ` (${teacherId})` : ''}`);
+  res.set('Cache-Control', 'no-store');
+  res.render('portal/account-created', {
+    layout: 'layouts/app',
+    pageTitle: 'Account Created',
+    topbarTitle: 'Account Created',
+    createdAccount: {
+      name, role, email, teacherId,
+      loginId: teacherId || email,
+      password,
+    },
+    returnUrl: '/admin/users',
+  });
 });
 
 router.post('/admin/users/:id/action', superOnly, async (req, res) => {
@@ -189,7 +210,10 @@ router.post('/admin/users/:id/action', superOnly, async (req, res) => {
       res.flash('danger', 'Enter a new password of at least 12 characters.');
       return res.redirect('/admin/users');
     }
-    await run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(password), id);
+    await run(
+      'UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?',
+      hashPassword(password), id
+    );
     res.flash('ok', `Password reset for ${u.name}.`);
   }
   await portal.audit(req.user, `user_${req.body.action}`, `${u.name} (#${id})`);

@@ -79,6 +79,15 @@ results or PINs. A public sample of the official result sheet is available at
 Student registration numbers use `AF/YY/NNN` (for example, `AF/26/001`) and are
 sequenced separately for each year of entry.
 
+### Account onboarding
+
+Principals and SuperAdmins can register students and teachers. Student registration
+numbers use `AF/YY/NNN`; teacher IDs use `TCH/YY/NNN`, sequenced by year. Sign-in
+accepts either the user's email or school ID. When a portal account is created, the
+system generates a copy-friendly temporary password and shows it once to the
+registrar. The user must change it before accessing the portal. School IDs are never
+used as passwords.
+
 ---
 
 ## Feature map

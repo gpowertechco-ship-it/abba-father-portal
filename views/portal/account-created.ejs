@@ -1,0 +1,27 @@
+<div class="page-head">
+  <div>
+    <h2>Account Created</h2>
+    <p>Share these sign-in details privately. This temporary password will not be shown again.</p>
+  </div>
+</div>
+<div class="card card--pad" style="max-width:640px">
+  <div class="alert alert--warn" role="alert">
+    The user must change this temporary password before accessing the portal.
+  </div>
+  <dl class="kv">
+    <dt>Name</dt><dd><%= createdAccount.name %></dd>
+    <dt>Role</dt><dd><%= createdAccount.role %></dd>
+    <% if (createdAccount.teacherId) { %>
+      <dt>Teacher ID</dt><dd><code><%= createdAccount.teacherId %></code></dd>
+    <% } %>
+    <% if (createdAccount.regNo) { %>
+      <dt>Registration No.</dt><dd><code><%= createdAccount.regNo %></code></dd>
+    <% } %>
+    <dt>Login name</dt><dd><code><%= createdAccount.loginId %></code></dd>
+    <dt>Email</dt><dd><%= createdAccount.email %></dd>
+    <dt>Temporary password</dt><dd><code><%= createdAccount.password %></code></dd>
+  </dl>
+  <div class="btn-row" style="margin-top:1rem">
+    <a class="btn" href="<%= returnUrl %>">Continue</a>
+  </div>
+</div>

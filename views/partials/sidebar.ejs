@@ -28,6 +28,9 @@ if (role === 'student') {
     nav.push({ href: '/manage/students', label: 'Students', icon: '☺' });
     nav.push({ href: '/manage/classes', label: 'Classes & Subjects', icon: '◫' });
   }
+  if (role === 'principal' || role === 'superadmin') {
+    nav.push({ href: '/manage/teachers', label: 'Teachers', icon: '♙' });
+  }
   if (role === 'superadmin') {
     nav.push({ section: 'Administration' });
     nav.push({ href: '/admin/users', label: 'User Accounts', icon: '⚇' });

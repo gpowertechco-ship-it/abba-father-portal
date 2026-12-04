@@ -47,7 +47,8 @@ async function loadSession(req, res, next) {
     req.user = null;
     if (token) {
       const row = await get(
-        `SELECT s.*, u.name, u.email, u.role, u.phone, u.status AS user_status
+        `SELECT s.*, u.name, u.email, u.role, u.phone, u.teacher_id,
+                u.must_change_password, u.status AS user_status
            FROM sessions_tbl s JOIN users u ON u.id = s.user_id
           WHERE s.token = ? AND s.expires_at > ?`,
         token, new Date().toISOString()
@@ -57,6 +58,7 @@ async function loadSession(req, res, next) {
         try { req.session = JSON.parse(row.data || '{}'); } catch (_) { req.session = {}; }
         req.user = {
           id: row.user_id, name: row.name, email: row.email, role: row.role, phone: row.phone,
+          teacher_id: row.teacher_id, must_change_password: Boolean(row.must_change_password),
         };
         req.user.student = (await get('SELECT * FROM students WHERE user_id = ?', row.user_id)) || null;
         req.user.permissions = await permissionsFor(req.user);

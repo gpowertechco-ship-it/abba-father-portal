@@ -112,8 +112,11 @@ async function migrateSchema() {
       id SERIAL PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('superadmin','principal','teacher','student')),
+      teacher_id TEXT, must_change_password INTEGER NOT NULL DEFAULT 0,
       phone TEXT, status TEXT NOT NULL DEFAULT 'active',
       created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text))`,
+    `CREATE TABLE IF NOT EXISTS teacher_id_sequences (
+      entry_year INTEGER PRIMARY KEY, last_serial INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS permission_grants (
       id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       permission TEXT NOT NULL, granted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -215,6 +218,53 @@ async function migrateSchema() {
   await tx(async () => {
     for (const statement of statements) await currentSql().unsafe(statement);
     await currentSql().unsafe('ALTER TABLE students ADD COLUMN IF NOT EXISTS entry_year INTEGER');
+    await currentSql().unsafe('ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_id TEXT');
+    await currentSql().unsafe('ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password INTEGER NOT NULL DEFAULT 0');
+    await currentSql().unsafe('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_teacher_id ON users(teacher_id)');
+  });
+}
+
+async function migrateTeacherIds() {
+  await tx(async () => {
+    const teachers = await all(
+      "SELECT id, teacher_id, created_at FROM users WHERE role = 'teacher' ORDER BY id"
+    );
+    const maxByYear = new Map();
+    for (const teacher of teachers) {
+      const match = String(teacher.teacher_id || '').match(/^TCH\/(\d{2})\/(\d+)$/);
+      if (match) {
+        const year = 2000 + Number(match[1]);
+        const serial = Number(match[2]);
+        maxByYear.set(year, Math.max(maxByYear.get(year) || 0, serial));
+      }
+    }
+    for (const [year, serial] of maxByYear) {
+      await run(
+        `INSERT INTO teacher_id_sequences (entry_year, last_serial) VALUES (?, ?)
+         ON CONFLICT (entry_year) DO UPDATE
+           SET last_serial = GREATEST(teacher_id_sequences.last_serial, excluded.last_serial)`,
+        year, serial
+      );
+    }
+    for (const teacher of teachers) {
+      if (teacher.teacher_id) continue;
+      const parsedYear = Number(String(teacher.created_at || '').slice(0, 4));
+      const year = Number.isInteger(parsedYear) && parsedYear >= 1000 && parsedYear <= 9999
+        ? parsedYear
+        : new Date().getFullYear();
+      const allocated = await get(
+        `INSERT INTO teacher_id_sequences (entry_year, last_serial) VALUES (?, 1)
+         ON CONFLICT (entry_year) DO UPDATE
+           SET last_serial = teacher_id_sequences.last_serial + 1
+         RETURNING last_serial`,
+        year
+      );
+      await run(
+        'UPDATE users SET teacher_id = ? WHERE id = ?',
+        `TCH/${String(year).slice(-2)}/${String(allocated.last_serial).padStart(3, '0')}`,
+        teacher.id
+      );
+    }
   });
 }
 
@@ -380,6 +430,7 @@ async function seedInitialState() {
 async function migrate() {
   await migrateSchema();
   await migrateRegistrationNumbers();
+  await migrateTeacherIds();
   seeded = await seedIfEmpty();
   await run('DELETE FROM sessions_tbl WHERE expires_at <= ?', new Date().toISOString());
   return seeded;

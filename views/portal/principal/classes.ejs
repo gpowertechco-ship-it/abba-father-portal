@@ -94,7 +94,7 @@
   <form method="post" action="/manage/assignments" class="grid grid-4" style="margin-top:.8rem">
     <div class="field" style="margin:0">
       <label>Teacher</label>
-      <select name="teacher_id"><% teachers.forEach((t) => { %><option value="<%= t.id %>"><%= t.name %></option><% }); %></select>
+      <select name="teacher_id"><% teachers.forEach((t) => { %><option value="<%= t.id %>"><%= t.name %> — <%= t.teacher_id || 'no ID' %></option><% }); %></select>
     </div>
     <div class="field" style="margin:0">
       <label>Class</label>

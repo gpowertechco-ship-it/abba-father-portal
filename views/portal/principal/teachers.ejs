@@ -1,0 +1,36 @@
+<div class="page-head">
+  <div>
+    <h2>Teacher Accounts</h2>
+    <p>Register teachers. Each account receives a yearly teacher ID and a one-time temporary password.</p>
+  </div>
+</div>
+
+<div class="card card--pad" id="new-teacher">
+  <h3>Add a Teacher</h3>
+  <form method="post" action="/manage/teachers" class="form-grid" style="margin-top:.8rem">
+    <div class="field"><label for="teacher-name">Full Name *</label><input id="teacher-name" name="name" required></div>
+    <div class="field"><label for="teacher-email">Email *</label><input id="teacher-email" type="email" name="email" required></div>
+    <div class="field"><label for="teacher-phone">Phone</label><input id="teacher-phone" name="phone"></div>
+    <div class="field" style="display:flex;align-items:flex-end">
+      <button class="btn btn--sm">Register teacher</button>
+    </div>
+  </form>
+</div>
+
+<div class="table-wrap" style="margin-top:1.2rem">
+  <table class="data">
+    <thead><tr><th>Teacher</th><th>Teacher ID</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead>
+    <tbody>
+      <% teachers.forEach((teacher) => { %>
+        <tr>
+          <td><strong><%= teacher.name %></strong></td>
+          <td><code><%= teacher.teacher_id || '—' %></code></td>
+          <td><%= teacher.email %></td>
+          <td><%= teacher.phone || '—' %></td>
+          <td><span class="badge <%= teacher.status === 'active' ? 'badge--ok' : 'badge--danger' %>"><%= teacher.status %></span></td>
+        </tr>
+      <% }); %>
+      <% if (!teachers.length) { %><tr><td colspan="5" class="muted">No teacher accounts yet.</td></tr><% } %>
+    </tbody>
+  </table>
+</div>

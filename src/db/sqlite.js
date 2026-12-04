@@ -68,9 +68,16 @@ function migrate() {
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('superadmin','principal','teacher','student')),
+    teacher_id TEXT,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
     phone TEXT,
     status TEXT NOT NULL DEFAULT 'active',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS teacher_id_sequences (
+    entry_year INTEGER PRIMARY KEY,
+    last_serial INTEGER NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS permission_grants (
@@ -294,11 +301,60 @@ function migrate() {
   if (!studentColumns.some((column) => column.name === 'entry_year')) {
     db.exec('ALTER TABLE students ADD COLUMN entry_year INTEGER');
   }
+  const userColumns = all('PRAGMA table_info(users)');
+  if (!userColumns.some((column) => column.name === 'teacher_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN teacher_id TEXT');
+  }
+  if (!userColumns.some((column) => column.name === 'must_change_password')) {
+    db.exec('ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0');
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_teacher_id ON users(teacher_id)');
+  migrateTeacherIds();
 
   run("INSERT OR IGNORE INTO settings (key, value) VALUES ('school_code', 'AF')");
   const schoolCode = String(setting('school_code') || '').trim().toUpperCase();
   if (!/^[A-Z]+$/.test(schoolCode)) {
     throw new Error('The school_code setting must contain one or more letters.');
+  }
+
+  function migrateTeacherIds() {
+    tx(() => {
+      const teachers = all(
+        "SELECT id, teacher_id, created_at FROM users WHERE role = 'teacher' ORDER BY id"
+      );
+      const maxByYear = new Map();
+      for (const teacher of teachers) {
+        const match = String(teacher.teacher_id || '').match(/^TCH\/(\d{2})\/(\d+)$/);
+        if (match) {
+          const year = 2000 + Number(match[1]);
+          const serial = Number(match[2]);
+          maxByYear.set(year, Math.max(maxByYear.get(year) || 0, serial));
+        }
+      }
+      for (const [year, serial] of maxByYear) {
+        run(
+          `INSERT INTO teacher_id_sequences (entry_year, last_serial) VALUES (?, ?)
+           ON CONFLICT (entry_year) DO UPDATE
+             SET last_serial = MAX(last_serial, excluded.last_serial)`,
+          year, serial
+        );
+      }
+      for (const teacher of teachers) {
+        if (teacher.teacher_id) continue;
+        const parsedYear = Number(String(teacher.created_at || '').slice(0, 4));
+        const year = Number.isInteger(parsedYear) && parsedYear >= 1000 && parsedYear <= 9999
+          ? parsedYear
+          : new Date().getFullYear();
+        const allocated = get(
+          `INSERT INTO teacher_id_sequences (entry_year, last_serial) VALUES (?, 1)
+           ON CONFLICT (entry_year) DO UPDATE
+             SET last_serial = teacher_id_sequences.last_serial + 1
+           RETURNING last_serial`,
+          year
+        );
+        run('UPDATE users SET teacher_id = ? WHERE id = ?', `TCH/${String(year).slice(-2)}/${String(allocated.last_serial).padStart(3, '0')}`, teacher.id);
+      }
+    });
   }
 
   tx(() => {
@@ -440,20 +496,25 @@ function seedAll() {
   tx(() => {
     /* ---- users ---- */
     const insertUser = db.prepare(
-      'INSERT INTO users (name, email, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)'
+      'INSERT INTO users (name, email, password_hash, role, phone, teacher_id) VALUES (?, ?, ?, ?, ?, ?)'
     );
     const superadminId = Number(insertUser.run(
-      'System SuperAdmin', 'superadmin@afasss.ng', hashPassword('Admin@2026'), 'superadmin', null
+      'System SuperAdmin', 'superadmin@afasss.ng', hashPassword('Admin@2026'), 'superadmin', null, null
     ).lastInsertRowid);
     const principalId = Number(insertUser.run(
-      'The Principal', 'principal@afasss.ng', hashPassword('Principal@2026'), 'principal', null
+      'The Principal', 'principal@afasss.ng', hashPassword('Principal@2026'), 'principal', null, null
     ).lastInsertRowid);
+    const seededTeacherId = `TCH/${String(new Date().getFullYear()).slice(-2)}/001`;
     const teacherId = Number(insertUser.run(
-      'Test Teacher', 'teacher@afasss.ng', hashPassword('Teacher@2026'), 'teacher', null
+      'Test Teacher', 'teacher@afasss.ng', hashPassword('Teacher@2026'), 'teacher', null, seededTeacherId
     ).lastInsertRowid);
     const studentUserId = Number(insertUser.run(
-      'Test Student', 'student@afasss.ng', hashPassword('Student@2026'), 'student', null
+      'Test Student', 'student@afasss.ng', hashPassword('Student@2026'), 'student', null, null
     ).lastInsertRowid);
+    run(
+      'INSERT INTO teacher_id_sequences (entry_year, last_serial) VALUES (?, 1) ON CONFLICT (entry_year) DO NOTHING',
+      new Date().getFullYear()
+    );
 
     /* ---- classes ---- */
     const insertClass = db.prepare('INSERT INTO classes (name, level, section, form_master) VALUES (?, ?, ?, ?)');
@@ -550,7 +611,7 @@ function seedAll() {
 function wipeAll() {
   const tables = ['permission_denials', 'permission_grants', 'result_pins', 'term_summaries', 'results', 'admissions', 'contact_messages',
     'announcements', 'audit_log', 'teacher_assignments', 'class_subjects', 'students',
-    'student_reg_sequences', 'student_reg_allocations',
+    'student_reg_sequences', 'student_reg_allocations', 'teacher_id_sequences',
     'terms', 'academic_sessions', 'subjects', 'classes', 'sessions_tbl', 'users', 'settings'];
   db.exec('PRAGMA foreign_keys = OFF;');
   for (const t of tables) {

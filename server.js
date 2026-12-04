@@ -80,6 +80,13 @@ app.use('/css', express.static(path.join(__dirname, 'public', 'css'), { maxAge: 
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '1d' }));
 app.use('/js', express.static(path.join(__dirname, 'public', 'js'), { maxAge: '1h' }));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+app.use((req, res, next) => {
+  if (req.user && req.user.must_change_password
+    && !['/change-password', '/logout', '/healthz'].includes(req.path)) {
+    return res.redirect('/change-password?required=1');
+  }
+  next();
+});
 
 /* --------------------------------- routes -------------------------------- */
 app.use('/', require('./src/routes/public'));
