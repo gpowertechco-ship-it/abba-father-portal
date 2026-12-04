@@ -9,6 +9,7 @@ const PERMISSIONS = Object.freeze([
   { key: 'classes.create', label: 'Create classes' },
   { key: 'classes.edit', label: 'Edit classes and assignments' },
   { key: 'subjects.create', label: 'Create subjects' },
+  { key: 'subjects.edit', label: 'Edit subjects' },
 ]);
 const PERMISSION_KEYS = PERMISSIONS.map((permission) => permission.key);
 const VALID_PERMISSIONS = new Set(PERMISSION_KEYS);

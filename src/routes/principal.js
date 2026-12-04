@@ -14,6 +14,7 @@ const studentsEdit = requirePermission('students.edit');
 const classesCreate = requirePermission('classes.create');
 const classesEdit = requirePermission('classes.edit');
 const subjectsCreate = requirePermission('subjects.create');
+const subjectsEdit = requirePermission('subjects.edit');
 
 function pinsSuperAdminOnly(req, res, next) {
   if (!req.user) return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
@@ -892,6 +893,39 @@ router.post('/manage/subjects', subjectsCreate, async (req, res) => {
   }
   await portal.audit(req.user, 'subject_created', `Subject created: ${name} by ${req.user.name}`);
   res.flash('ok', `Subject ${name} created.`);
+  res.redirect('/manage/classes');
+});
+
+router.post('/manage/subjects/:id/update', subjectsEdit, async (req, res) => {
+  const id = Number(req.params.id);
+  const current = await get('SELECT * FROM subjects WHERE id = ?', id);
+  if (!current) { res.flash('danger', 'Subject not found.'); return res.redirect('/manage/classes'); }
+
+  const name = String(req.body.name || '').trim();
+  const code = String(req.body.code || '').trim().toUpperCase();
+  const category = String(req.body.category || '').trim() || 'General';
+  if (!name || !/^[A-Z0-9]{2,8}$/.test(code)) {
+    res.flash('danger', 'Enter a subject name and a code using 2–8 letters or numbers.');
+    return res.redirect('/manage/classes');
+  }
+  if (await get(
+    'SELECT id FROM subjects WHERE id != ? AND (lower(name) = lower(?) OR code = ?)',
+    id, name, code
+  )) {
+    res.flash('danger', `Another subject already uses ${name} or code ${code}.`);
+    return res.redirect('/manage/classes');
+  }
+  try {
+    await run('UPDATE subjects SET name = ?, code = ?, category = ? WHERE id = ?',
+      name, code, category, id);
+  } catch (err) {
+    if (err.code !== '23505' && !String(err.message).includes('UNIQUE constraint failed: subjects.')) throw err;
+    res.flash('danger', `Another subject already uses ${name} or code ${code}.`);
+    return res.redirect('/manage/classes');
+  }
+  await portal.audit(req.user, 'subject_updated',
+    `Subject updated: ${current.name} (${current.code}) to ${name} (${code})`);
+  res.flash('ok', `Subject ${name} updated.`);
   res.redirect('/manage/classes');
 });
 

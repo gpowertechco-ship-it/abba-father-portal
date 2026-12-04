@@ -21,7 +21,7 @@
     <div class="card card--pad">
       <h3>Add a Subject</h3>
       <form method="post" action="/manage/subjects" class="grid grid-2" style="margin-top:.8rem">
-        <div class="field" style="margin:0"><label>Subject name</label><input name="name" required></div>
+        <div class="field" style="margin:0"><label>Subject name (type manually)</label><input name="name" required placeholder="e.g. Mathematics"></div>
         <div class="field" style="margin:0"><label>Code (optional)</label><input name="code" maxlength="8" placeholder="Auto-generated"></div>
         <div class="field" style="margin:0"><label>Category</label>
           <select name="category"><option>Core</option><option>Junior</option><option>Senior</option><option>Elective</option><option>General</option></select>
@@ -34,6 +34,29 @@
     </div>
   <% } %>
 </div>
+
+<% if (can('subjects.edit')) { %>
+  <div class="card card--pad" style="margin-top:1.2rem">
+    <h3>Edit Subjects</h3>
+    <% if (subjects.length) { %>
+      <div class="grid grid-2" style="margin-top:.8rem">
+        <% subjects.forEach((s) => { %>
+          <details class="card">
+            <summary style="cursor:pointer"><strong><%= s.name %></strong> <small class="muted">(<%= s.code %>)</small></summary>
+            <form method="post" action="/manage/subjects/<%= s.id %>/update" class="grid grid-2" style="margin-top:.7rem">
+              <div class="field" style="margin:0"><label>Subject name</label><input name="name" value="<%= s.name %>" required></div>
+              <div class="field" style="margin:0"><label>Code</label><input name="code" value="<%= s.code %>" maxlength="8" pattern="[A-Za-z0-9]{2,8}" required></div>
+              <div class="field" style="margin:0"><label>Category</label><input name="category" value="<%= s.category %>" placeholder="General"></div>
+              <div class="field full" style="margin:0"><button class="btn btn--sm">Save subject</button></div>
+            </form>
+          </details>
+        <% }); %>
+      </div>
+    <% } else { %>
+      <p class="muted">There are no subjects to edit yet.</p>
+    <% } %>
+  </div>
+<% } %>
 
 <% if (!classes.length) { %>
   <div class="card empty" style="margin-top:1.2rem"><h3>No classes yet</h3><p>An authorized user can add a class.</p></div>
