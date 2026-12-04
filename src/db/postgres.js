@@ -224,6 +224,7 @@ async function migrateSchema() {
   ];
 
   await tx(async () => {
+    await currentSql().unsafe('SELECT pg_advisory_xact_lock(20261204, 1)');
     for (const statement of statements) await currentSql().unsafe(statement);
     await currentSql().unsafe('ALTER TABLE students ADD COLUMN IF NOT EXISTS entry_year INTEGER');
     await currentSql().unsafe('ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_id TEXT');
