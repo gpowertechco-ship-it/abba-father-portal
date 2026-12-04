@@ -18,10 +18,10 @@ function parseCookies(header = '') {
     }, {});
 }
 
-function createSession(res, userId, data = {}) {
+async function createSession(res, userId, data = {}) {
   const token = crypto.randomBytes(32).toString('hex');
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5);
-  run(
+  await run(
     `INSERT INTO sessions_tbl (token, user_id, data, expires_at) VALUES (?, ?, ?, ?)`,
     token, userId, JSON.stringify(data), expires.toISOString()
   );
@@ -34,47 +34,51 @@ function createSession(res, userId, data = {}) {
   return token;
 }
 
-function destroySession(req, res) {
+async function destroySession(req, res) {
   const token = parseCookies(req.headers.cookie).afasss_sid;
-  if (token) run('DELETE FROM sessions_tbl WHERE token = ?', token);
+  if (token) await run('DELETE FROM sessions_tbl WHERE token = ?', token);
   res.clearCookie(COOKIE, { path: '/' });
 }
 
-function loadSession(req, res, next) {
-  const token = parseCookies(req.headers.cookie).afasss_sid;
-  req.session = {};
-  req.user = null;
-  if (token) {
-    const row = get(
-      `SELECT s.*, u.name, u.email, u.role, u.phone, u.status AS user_status
-         FROM sessions_tbl s JOIN users u ON u.id = s.user_id
-        WHERE s.token = ? AND s.expires_at > ?`,
-      token, new Date().toISOString()
-    );
-    if (row && row.user_status === 'active') {
-      req.sessionToken = token;
-      try { req.session = JSON.parse(row.data || '{}'); } catch (_) { req.session = {}; }
-      req.user = {
-        id: row.user_id, name: row.name, email: row.email, role: row.role, phone: row.phone,
-      };
-      req.user.student = get('SELECT * FROM students WHERE user_id = ?', row.user_id) || null;
-      req.user.permissions = permissionsFor(req.user);
-    } else if (token) {
-      run('DELETE FROM sessions_tbl WHERE token = ?', token);
-      res.clearCookie(COOKIE, { path: '/' });
+async function loadSession(req, res, next) {
+  try {
+    const token = parseCookies(req.headers.cookie).afasss_sid;
+    req.session = {};
+    req.user = null;
+    if (token) {
+      const row = await get(
+        `SELECT s.*, u.name, u.email, u.role, u.phone, u.status AS user_status
+           FROM sessions_tbl s JOIN users u ON u.id = s.user_id
+          WHERE s.token = ? AND s.expires_at > ?`,
+        token, new Date().toISOString()
+      );
+      if (row && row.user_status === 'active') {
+        req.sessionToken = token;
+        try { req.session = JSON.parse(row.data || '{}'); } catch (_) { req.session = {}; }
+        req.user = {
+          id: row.user_id, name: row.name, email: row.email, role: row.role, phone: row.phone,
+        };
+        req.user.student = (await get('SELECT * FROM students WHERE user_id = ?', row.user_id)) || null;
+        req.user.permissions = await permissionsFor(req.user);
+      } else {
+        await run('DELETE FROM sessions_tbl WHERE token = ?', token);
+        res.clearCookie(COOKIE, { path: '/' });
+      }
     }
+    res.locals.currentUser = req.user;
+    res.locals.session = req.session;
+    res.locals.canManage = req.user && (req.user.role === 'principal' || req.user.role === 'superadmin');
+    res.locals.can = (permission) => can(req.user, permission);
+    next();
+  } catch (error) {
+    next(error);
   }
-  res.locals.currentUser = req.user;
-  res.locals.session = req.session;
-  res.locals.canManage = req.user && (req.user.role === 'principal' || req.user.role === 'superadmin');
-  res.locals.can = (permission) => can(req.user, permission);
-  next();
 }
 
-function saveSessionData(req, patch) {
+async function saveSessionData(req, patch) {
   if (!req.sessionToken) return;
   req.session = Object.assign({}, req.session, patch);
-  run('UPDATE sessions_tbl SET data = ? WHERE token = ?', JSON.stringify(req.session), req.sessionToken);
+  await run('UPDATE sessions_tbl SET data = ? WHERE token = ?', JSON.stringify(req.session), req.sessionToken);
 }
 
 function requireAuth(req, res, next) {

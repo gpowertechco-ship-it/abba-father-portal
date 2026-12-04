@@ -2,12 +2,13 @@
 /**
  * AFASSS — Abba Father Arts and Science Secondary School
  * Official website + result management portal.
- * Run with: npm start   (Node >= 22.5, uses the built-in node:sqlite driver)
+ * Run with: npm start   (SQLite locally; Supabase Postgres when configured)
  */
 const path = require('node:path');
+require('express-async-errors');
 const express = require('express');
 
-const { seeded } = require('./src/db');
+const database = require('./src/db');
 const { loadSession } = require('./src/lib/auth');
 const helpers = require('./src/lib/helpers');
 const portal = require('./src/lib/portal');
@@ -21,6 +22,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.set('trust proxy', true);
+app.locals.showDemoCredentials = process.env.NODE_ENV !== 'production';
 
 /**
  * Wrap every render with the shared locals (school info, session/term, helpers).
@@ -29,37 +31,50 @@ app.set('trust proxy', true);
 const originalRender = app.response.render;
 app.response.render = function render(view, options, callback) {
   if (typeof options === 'function') { callback = options; options = {}; }
-  const locals = Object.assign(
-    helpers.buildLocals(this.locals),
-    { layout: 'layouts/base' },
-    this.locals,
-    options || {}
-  );
-  if (!locals.pageTitle) locals.pageTitle = '';
-  locals.currentPath = this.req ? this.req.path : '/';
-  locals.flash = locals.flash || (this.req && this.req.flash) || null;
-  if (!locals.pendingReviewCount) {
-    const ct = portal.getCurrentTerm();
-    locals.pendingReviewCount = ct ? portal.termResultCounts(ct.id).awaitingReview : 0;
-  }
-  const layout = locals.layout;
-  return originalRender.call(this, view, locals, (err, html) => {
-    if (err) {
-      if (callback) return callback(err);
-      return this.req.next ? this.req.next(err) : (console.error(err), this.status(500).send('Render error'));
+  const response = this;
+  const reportError = (error) => {
+    if (callback) return callback(error);
+    if (response.req && response.req.next) return response.req.next(error);
+    console.error(error);
+    return response.status(500).send('Render error');
+  };
+  (async () => {
+    const sharedLocals = await helpers.buildLocals(response.locals);
+    const locals = Object.assign(
+      sharedLocals,
+      { layout: 'layouts/base' },
+      response.locals,
+      options || {}
+    );
+    if (!locals.pageTitle) locals.pageTitle = '';
+    locals.currentPath = response.req ? response.req.path : '/';
+    locals.flash = locals.flash || (response.req && response.req.flash) || null;
+    if (!locals.pendingReviewCount) {
+      const currentTerm = await portal.getCurrentTerm();
+      const counts = currentTerm ? await portal.termResultCounts(currentTerm.id) : null;
+      locals.pendingReviewCount = counts ? counts.awaitingReview : 0;
     }
-    if (!layout) {
-      if (callback) return callback(null, html);
-      return this.send(html);
-    }
-    return originalRender.call(this, layout, Object.assign({}, locals, { body: html }), callback);
-  });
+    const layout = locals.layout;
+    originalRender.call(response, view, locals, (error, html) => {
+      if (error) return reportError(error);
+      if (!layout) {
+        if (callback) return callback(null, html);
+        return response.send(html);
+      }
+      return originalRender.call(response, layout, Object.assign({}, locals, { body: html }), callback);
+    });
+  })().catch(reportError);
+  return this;
 };
 
 /* ------------------------------- middleware ------------------------------ */
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(attachFlash);
+app.use((_req, res, next) => database.ready.then(() => next(), (error) => {
+  console.error('Database readiness error:', error.message);
+  res.status(503).type('text/plain').send('The portal database is unavailable.');
+}));
 app.use(loadSession);
 app.use('/css', express.static(path.join(__dirname, 'public', 'css'), { maxAge: '1h' }));
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '1d' }));
@@ -75,7 +90,10 @@ app.use('/', require('./src/routes/principal'));
 app.use('/', require('./src/routes/admin'));
 app.use('/', require('./src/routes/pdf'));
 
-app.get('/healthz', (_req, res) => res.json({ ok: true, uptime: process.uptime() }));
+app.get('/healthz', async (_req, res) => {
+  await database.get('SELECT 1 AS database');
+  res.json({ ok: true, database: 'connected', uptime: process.uptime() });
+});
 
 /* --------------------------------- 404 / 500 ----------------------------- */
 app.use((req, res) => {
@@ -89,20 +107,22 @@ app.use((req, res) => {
 
 app.use((err, req, res, _next) => {
   console.error('[AFASSS]', err);
-  res.status(err.status || 500).render('error', {
-    layout: 'layouts/base',
-    pageTitle: 'Error',
-    title: 'Something went wrong',
-    message: process.env.NODE_ENV === 'production'
-      ? 'An unexpected error occurred. Please try again.'
-      : err.message,
-  });
+  if (res.headersSent) return;
+  const message = process.env.NODE_ENV === 'production'
+    ? 'An unexpected error occurred. Please try again.'
+    : err.message;
+  res.status(err.status || 500).type('text/plain').send(`Something went wrong: ${message}`);
 });
 
 if (require.main === module) {
-  app.listen(PORT, HOST, () => {
-    console.log(`AFASSS portal listening on http://${HOST}:${PORT}`);
-    if (seeded) console.log('Initial deployment state created (2026/2027 First Term).');
+  database.ready.then((seeded) => {
+    app.listen(PORT, HOST, () => {
+      console.log(`AFASSS portal listening on http://${HOST}:${PORT}`);
+      if (seeded) console.log('Initial portal state created.');
+    });
+  }).catch((error) => {
+    console.error('Portal startup failed:', error.message);
+    process.exitCode = 1;
   });
 }
 

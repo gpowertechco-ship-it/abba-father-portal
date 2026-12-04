@@ -26,12 +26,12 @@ function parseRegNo(regNo) {
   return { entryYear, serial };
 }
 
-function nextRegNo(entryYear) {
+async function nextRegNo(entryYear) {
   const year = Number(entryYear);
   if (!Number.isInteger(year) || year < 1000 || year > 9999) {
     throw new RangeError('Entry year must be a four-digit year.');
   }
-  const rows = all('SELECT reg_no FROM students WHERE entry_year = ?', year);
+  const rows = await all('SELECT reg_no FROM students WHERE entry_year = ?', year);
   const maxSerial = rows.reduce((max, row) => {
     const parsed = parseRegNo(row.reg_no);
     if (!parsed || parsed.entryYear !== year) {
@@ -39,19 +39,19 @@ function nextRegNo(entryYear) {
     }
     return Math.max(max, parsed.serial);
   }, 0);
-  const sequence = get('SELECT last_serial FROM student_reg_sequences WHERE entry_year = ?', year);
+  const sequence = await get('SELECT last_serial FROM student_reg_sequences WHERE entry_year = ?', year);
   return formatRegNo(year, Math.max(maxSerial, sequence ? Number(sequence.last_serial) : 0) + 1);
 }
 
-function recordRegNo(entryYear, serial) {
+async function recordRegNo(entryYear, serial) {
   const year = Number(entryYear);
   const number = Number(serial);
   if (!Number.isInteger(year) || year < 1000 || year > 9999
       || !Number.isSafeInteger(number) || number < 1) {
     throw new RangeError('A valid entry year and registration serial are required.');
   }
-  run('INSERT INTO student_reg_allocations (entry_year, serial) VALUES (?, ?)', year, number);
-  run(`INSERT INTO student_reg_sequences (entry_year, last_serial) VALUES (?, ?)
+  await run('INSERT INTO student_reg_allocations (entry_year, serial) VALUES (?, ?)', year, number);
+  await run(`INSERT INTO student_reg_sequences (entry_year, last_serial) VALUES (?, ?)
        ON CONFLICT (entry_year) DO UPDATE SET last_serial = MAX(last_serial, excluded.last_serial)`,
     year, number);
 }

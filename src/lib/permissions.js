@@ -13,16 +13,16 @@ const PERMISSIONS = Object.freeze([
 const PERMISSION_KEYS = PERMISSIONS.map((permission) => permission.key);
 const VALID_PERMISSIONS = new Set(PERMISSION_KEYS);
 
-function permissionsFor(user) {
+async function permissionsFor(user) {
   if (!user) return [];
   if (user.role === 'superadmin') return [...PERMISSION_KEYS];
   if (user.role === 'principal') {
-    const denied = new Set(all('SELECT permission FROM permission_denials WHERE user_id = ?', user.id)
+    const denied = new Set((await all('SELECT permission FROM permission_denials WHERE user_id = ?', user.id))
       .map((row) => row.permission));
     return PERMISSION_KEYS.filter((permission) => !denied.has(permission));
   }
   if (user.role === 'teacher') {
-    const granted = new Set(all('SELECT permission FROM permission_grants WHERE user_id = ?', user.id)
+    const granted = new Set((await all('SELECT permission FROM permission_grants WHERE user_id = ?', user.id))
       .map((row) => row.permission));
     return PERMISSION_KEYS.filter((permission) => granted.has(permission));
   }
@@ -32,41 +32,41 @@ function permissionsFor(user) {
 function can(user, permission) {
   if (!VALID_PERMISSIONS.has(permission) || !user) return false;
   if (user.role === 'superadmin') return true;
-  const permissions = Array.isArray(user.permissions) ? user.permissions : permissionsFor(user);
+  const permissions = Array.isArray(user.permissions) ? user.permissions : [];
   return permissions.includes(permission);
 }
 
-function assertGrantRequest(adminId, userId, permission) {
-  const admin = get('SELECT role FROM users WHERE id = ?', adminId);
+async function assertGrantRequest(adminId, userId, permission) {
+  const admin = await get('SELECT role FROM users WHERE id = ?', adminId);
   if (!admin || admin.role !== 'superadmin') throw new Error('Only the SuperAdmin can manage permissions.');
   if (!VALID_PERMISSIONS.has(permission)) throw new Error(`Unknown permission: ${permission}`);
-  const user = get('SELECT id, role FROM users WHERE id = ?', userId);
+  const user = await get('SELECT id, role FROM users WHERE id = ?', userId);
   if (!user || user.role === 'student' || user.role === 'superadmin') {
     throw new Error('Permissions can only be managed for Principals and Teachers.');
   }
   return user;
 }
 
-function grantPermission(adminId, userId, permission) {
-  const user = assertGrantRequest(adminId, userId, permission);
+async function grantPermission(adminId, userId, permission) {
+  const user = await assertGrantRequest(adminId, userId, permission);
   if (user.role === 'principal') {
-    return run('DELETE FROM permission_denials WHERE user_id = ? AND permission = ?', userId, permission).changes > 0;
+    return (await run('DELETE FROM permission_denials WHERE user_id = ? AND permission = ?', userId, permission)).changes > 0;
   }
-  return run(
+  return (await run(
     'INSERT OR IGNORE INTO permission_grants (user_id, permission, granted_by) VALUES (?, ?, ?)',
     userId, permission, adminId
-  ).changes > 0;
+  )).changes > 0;
 }
 
-function revokePermission(adminId, userId, permission) {
-  const user = assertGrantRequest(adminId, userId, permission);
+async function revokePermission(adminId, userId, permission) {
+  const user = await assertGrantRequest(adminId, userId, permission);
   if (user.role === 'principal') {
-    return run(
+    return (await run(
       'INSERT OR IGNORE INTO permission_denials (user_id, permission, revoked_by) VALUES (?, ?, ?)',
       userId, permission, adminId
-    ).changes > 0;
+    )).changes > 0;
   }
-  return run('DELETE FROM permission_grants WHERE user_id = ? AND permission = ?', userId, permission).changes > 0;
+  return (await run('DELETE FROM permission_grants WHERE user_id = ? AND permission = ?', userId, permission)).changes > 0;
 }
 
 module.exports = { PERMISSIONS, PERMISSION_KEYS, permissionsFor, can, grantPermission, revokePermission };

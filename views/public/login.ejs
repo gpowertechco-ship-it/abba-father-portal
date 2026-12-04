@@ -49,16 +49,18 @@
         <button class="btn btn--block" type="submit">Sign in</button>
       </form>
 
-      <div class="demo-creds">
-        <b>Test accounts (seeded at first deployment)</b>
-        <table>
-          <tr><td>SuperAdmin</td><td>superadmin@afasss.ng</td><td>Admin@2026</td></tr>
-          <tr><td>Principal</td><td>principal@afasss.ng</td><td>Principal@2026</td></tr>
-          <tr><td>Teacher</td><td>teacher@afasss.ng</td><td>Teacher@2026</td></tr>
-          <tr><td>Student</td><td>student@afasss.ng</td><td>Student@2026</td></tr>
-        </table>
-        <div style="margin-top:.5rem;color:var(--muted)">Result PINs are issued by the SuperAdmin and listed on the student's Result PINs page.</div>
-      </div>
+      <% if (showDemoCredentials) { %>
+        <div class="demo-creds">
+          <b>Local development test accounts</b>
+          <table>
+            <tr><td>SuperAdmin</td><td>superadmin@afasss.ng</td><td>Admin@2026</td></tr>
+            <tr><td>Principal</td><td>principal@afasss.ng</td><td>Principal@2026</td></tr>
+            <tr><td>Teacher</td><td>teacher@afasss.ng</td><td>Teacher@2026</td></tr>
+            <tr><td>Student</td><td>student@afasss.ng</td><td>Student@2026</td></tr>
+          </table>
+          <div style="margin-top:.5rem;color:var(--muted)">Result PINs are issued by the SuperAdmin and listed on the student's Result PINs page.</div>
+        </div>
+      <% } %>
     </div>
   </main>
 </div>

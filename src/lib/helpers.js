@@ -75,7 +75,9 @@ function gradeClass(grade) {
   return String(grade || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function buildLocals(extra = {}) {
+async function buildLocals(extra = {}) {
+  const currentSession = await portal.getCurrentSession();
+  const currentTerm = await portal.getCurrentTerm();
   const locals = Object.assign({
     school: {
       name: setting('school_name'),
@@ -95,8 +97,8 @@ function buildLocals(extra = {}) {
       exam: Number(setting('exam_max', '70')),
       obtainable: portal.obtainableMarks(),
     },
-    currentSession: portal.getCurrentSession(),
-    currentTerm: portal.getCurrentTerm(),
+    currentSession,
+    currentTerm,
     fmtDate, fmtDateShort, ordinal, initials, money,
     resultStatusLabel, resultStatusBadgeClass, sessionStatusLabel, sessionBadgeClass, resultBadgeClass, gradeClass,
     year: new Date().getFullYear(),

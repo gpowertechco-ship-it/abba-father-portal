@@ -10,41 +10,41 @@ const { all, get, run, tx, setting, GRADE_SCALE, gradeFor } = require('../db');
 /* ------------------------------------------------------------------ */
 const SELECT_CURRENT_SESSION = `SELECT * FROM academic_sessions WHERE status = 'current' ORDER BY id LIMIT 1`;
 
-function getCurrentSession() {
-  return get(SELECT_CURRENT_SESSION) || null;
+async function getCurrentSession() {
+  return (await get(SELECT_CURRENT_SESSION)) || null;
 }
 
-function getCurrentTerm() {
-  return get(`SELECT t.*, s.name AS session_name FROM terms t
+async function getCurrentTerm() {
+  return (await get(`SELECT t.*, s.name AS session_name FROM terms t
                 JOIN academic_sessions s ON s.id = t.session_id
-               WHERE t.is_current = 1 ORDER BY t.id LIMIT 1`) || null;
+               WHERE t.is_current = 1 ORDER BY t.id LIMIT 1`)) || null;
 }
 
-function getTerm(termId) {
-  return get('SELECT t.*, s.name AS session_name, s.status AS session_status, s.archived AS session_archived, s.start_date AS session_start, s.end_date AS session_end FROM terms t JOIN academic_sessions s ON s.id = t.session_id WHERE t.id = ?', termId) || null;
+async function getTerm(termId) {
+  return (await get('SELECT t.*, s.name AS session_name, s.status AS session_status, s.archived AS session_archived, s.start_date AS session_start, s.end_date AS session_end FROM terms t JOIN academic_sessions s ON s.id = t.session_id WHERE t.id = ?', termId)) || null;
 }
 
-function termsForSession(sessionId) {
+async function termsForSession(sessionId) {
   return all(`SELECT t.*, (SELECT COUNT(*) FROM results r WHERE r.term_id = t.id) AS result_count
                 FROM terms t WHERE t.session_id = ? ORDER BY t.sequence`, sessionId);
 }
 
-function allSessions() {
+async function allSessions() {
   return all(`SELECT s.*,
       (SELECT COUNT(*) FROM terms t WHERE t.session_id = s.id) AS term_count,
       (SELECT COUNT(*) FROM terms t WHERE t.session_id = s.id AND t.is_current = 1) AS has_current
     FROM academic_sessions s ORDER BY s.start_date DESC, s.id DESC`);
 }
 
-function classesList() {
+async function classesList() {
   return all('SELECT * FROM classes ORDER BY level DESC, name');
 }
 
-function subjectsList() {
+async function subjectsList() {
   return all('SELECT * FROM subjects ORDER BY name');
 }
 
-function classSubjects(classId) {
+async function classSubjects(classId) {
   return all(`SELECT s.*, cs.id AS link_id FROM class_subjects cs
                 JOIN subjects s ON s.id = cs.subject_id
                WHERE cs.class_id = ? ORDER BY s.name`, classId);
@@ -135,28 +135,28 @@ const AUTO_REMARK = (avg) => {
  * Full result sheet for one student and one term.
  * `includeUnpublished` is used by the Principal/Teacher preview.
  */
-function buildSheet(studentId, termId, { includeUnpublished = false } = {}) {
-  const student = get(`SELECT st.*, c.name AS class_name, c.level AS class_level
+async function buildSheet(studentId, termId, { includeUnpublished = false } = {}) {
+  const student = await get(`SELECT st.*, c.name AS class_name, c.level AS class_level
                          FROM students st JOIN classes c ON c.id = st.class_id WHERE st.id = ?`, studentId);
   if (!student) return null;
-  const term = getTerm(termId);
+  const term = await getTerm(termId);
   if (!term) return null;
 
   const statusFilter = includeUnpublished ? `r.status IN ('submitted','approved','published')` : `r.status IN ('approved','published')`;
-  const rows = all(
+  const rows = await all(
     `SELECT r.*, sub.name AS subject_name, sub.code AS subject_code
        FROM results r JOIN subjects sub ON sub.id = r.subject_id
       WHERE r.student_id = ? AND r.term_id = ? AND ${statusFilter}
       ORDER BY sub.name`, studentId, termId
   );
 
-  const summary = get('SELECT * FROM term_summaries WHERE student_id = ? AND term_id = ?', studentId, termId);
+  const summary = await get('SELECT * FROM term_summaries WHERE student_id = ? AND term_id = ?', studentId, termId);
   const subjectsOffered = rows.length;
   const totalMarks = rows.reduce((sum, r) => sum + Number(r.total || 0), 0);
   const average = subjectsOffered ? Number((totalMarks / subjectsOffered).toFixed(2)) : 0;
 
   // class-wide statistics (computed live from stored totals)
-  const classStats = classTermStats(student.class_id, termId, includeUnpublished);
+  const classStats = await classTermStats(student.class_id, termId, includeUnpublished);
   const position = classStats.ranking.findIndex((r) => r.student_id === studentId) + 1;
 
   const remark = (summary && summary.principal_remark) || (subjectsOffered ? AUTO_REMARK(average) : '—');
@@ -180,8 +180,8 @@ function buildSheet(studentId, termId, { includeUnpublished = false } = {}) {
   };
 }
 
-function buildSampleSheet() {
-  const term = getCurrentTerm();
+async function buildSampleSheet() {
+  const term = await getCurrentTerm();
   if (!term) throw new Error('Cannot render the sample result sheet without an academic term.');
   return {
     student: {
@@ -212,11 +212,11 @@ function obtainableMarks() {
     Number(setting('ca3_max', '10')) + Number(setting('exam_max', '70'));
 }
 
-function classTermStats(classId, termId, includeUnpublished = false) {
+async function classTermStats(classId, termId, includeUnpublished = false) {
   const statusFilter = includeUnpublished
     ? `r.status IN ('submitted','approved','published')`
     : `r.status IN ('approved','published')`;
-  const rows = all(
+  const rows = await all(
     `SELECT r.student_id, AVG(r.total) AS avg_total, SUM(r.total) AS sum_total, COUNT(*) AS subject_count
        FROM results r JOIN students st ON st.id = r.student_id
       WHERE st.class_id = ? AND r.term_id = ? AND ${statusFilter}
@@ -232,35 +232,37 @@ function classTermStats(classId, termId, includeUnpublished = false) {
 }
 
 /** Recompute and persist positions/statistics for every student in a term. */
-function refreshTermSummaries(termId) {
-  const students = all('SELECT DISTINCT st.id, st.class_id FROM results r JOIN students st ON st.id = r.student_id WHERE r.term_id = ?', termId);
-  for (const s of students) {
-    const stats = classTermStats(s.class_id, termId, true);
-    const pos = stats.ranking.findIndex((r) => r.student_id === s.id) + 1;
-    const agg = get(
-      `SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS total, COALESCE(AVG(total),0) AS avg
-         FROM results WHERE student_id = ? AND term_id = ? AND status IN ('submitted','approved','published')`,
-      s.id, termId
-    );
-    run(
-      `INSERT INTO term_summaries (student_id, term_id, class_position, class_average, total_marks, average, subjects_offered)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (student_id, term_id) DO UPDATE SET
-         class_position = excluded.class_position,
-         class_average = excluded.class_average,
-         total_marks = excluded.total_marks,
-         average = excluded.average,
-         subjects_offered = excluded.subjects_offered`,
-      s.id, termId, pos || null, stats.average, agg.total, Number(Number(agg.avg).toFixed(2)), agg.n
-    );
-  }
+async function refreshTermSummaries(termId) {
+  await tx(async () => {
+    const students = await all('SELECT DISTINCT st.id, st.class_id FROM results r JOIN students st ON st.id = r.student_id WHERE r.term_id = ?', termId);
+    for (const s of students) {
+      const stats = await classTermStats(s.class_id, termId, true);
+      const pos = stats.ranking.findIndex((r) => r.student_id === s.id) + 1;
+      const agg = await get(
+        `SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS total, COALESCE(AVG(total),0) AS avg
+           FROM results WHERE student_id = ? AND term_id = ? AND status IN ('submitted','approved','published')`,
+        s.id, termId
+      );
+      await run(
+        `INSERT INTO term_summaries (student_id, term_id, class_position, class_average, total_marks, average, subjects_offered)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (student_id, term_id) DO UPDATE SET
+           class_position = excluded.class_position,
+           class_average = excluded.class_average,
+           total_marks = excluded.total_marks,
+           average = excluded.average,
+           subjects_offered = excluded.subjects_offered`,
+        s.id, termId, pos || null, stats.average, agg.total, Number(Number(agg.avg).toFixed(2)), agg.n
+      );
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ */
 /* counts / dashboard                                                 */
 /* ------------------------------------------------------------------ */
-function termResultCounts(termId) {
-  const row = get(
+async function termResultCounts(termId) {
+  const row = await get(
     `SELECT
        COUNT(*) AS uploaded,
        SUM(CASE WHEN status = 'submitted' THEN 1 ELSE 0 END) AS awaiting_review,
@@ -276,15 +278,15 @@ function termResultCounts(termId) {
   };
 }
 
-function sessionDashboard(sessionId) {
-  const session = get('SELECT * FROM academic_sessions WHERE id = ?', sessionId);
+async function sessionDashboard(sessionId) {
+  const session = await get('SELECT * FROM academic_sessions WHERE id = ?', sessionId);
   if (!session) return null;
-  const terms = termsForSession(sessionId);
+  const terms = await termsForSession(sessionId);
   const currentTerm = terms.find((t) => t.is_current) || terms.find((t) => t.status === 'active') || null;
-  const studentCount = get('SELECT COUNT(*) AS n FROM students WHERE status = ?', 'active').n;
-  const subjectCount = get('SELECT COUNT(DISTINCT subject_id) AS n FROM results r JOIN terms t ON t.id = r.term_id WHERE t.session_id = ?', sessionId).n
-    || get('SELECT COUNT(*) AS n FROM subjects').n;
-  const counts = get(
+  const studentCount = (await get('SELECT COUNT(*) AS n FROM students WHERE status = ?', 'active')).n;
+  const subjectCount = (await get('SELECT COUNT(DISTINCT subject_id) AS n FROM results r JOIN terms t ON t.id = r.term_id WHERE t.session_id = ?', sessionId)).n
+    || (await get('SELECT COUNT(*) AS n FROM subjects')).n;
+  const counts = await get(
     `SELECT COUNT(*) AS uploaded,
             SUM(CASE WHEN r.status = 'submitted' THEN 1 ELSE 0 END) AS awaiting_review,
             SUM(CASE WHEN r.status = 'approved' THEN 1 ELSE 0 END) AS approved,
@@ -301,13 +303,13 @@ function sessionDashboard(sessionId) {
     awaitingReview: Number(counts.awaiting_review || 0),
     approved: Number(counts.approved || 0),
     published: Number(counts.published || 0),
-    teachers: get(`SELECT COUNT(DISTINCT teacher_id) AS n FROM teacher_assignments`).n,
+    teachers: (await get(`SELECT COUNT(DISTINCT teacher_id) AS n FROM teacher_assignments`)).n,
   };
 }
 
 /** Outstanding work that must be confirmed before a session/term is closed. */
-function closureWarnings(sessionId) {
-  const rows = all(
+async function closureWarnings(sessionId) {
+  const rows = await all(
     `SELECT t.id, t.name, t.result_status, t.status,
             COUNT(r.id) AS total,
             SUM(CASE WHEN r.status = 'submitted' THEN 1 ELSE 0 END) AS pending_review,
@@ -331,17 +333,17 @@ function closureWarnings(sessionId) {
 /* ------------------------------------------------------------------ */
 /* PIN access                                                         */
 /* ------------------------------------------------------------------ */
-function pinFor(studentId, termId) {
-  return get('SELECT * FROM result_pins WHERE student_id = ? AND term_id = ?', studentId, termId) || null;
+async function pinFor(studentId, termId) {
+  return (await get('SELECT * FROM result_pins WHERE student_id = ? AND term_id = ?', studentId, termId)) || null;
 }
 
-function checkPin(studentId, termId, pin) {
-  const record = pinFor(studentId, termId);
+async function checkPin(studentId, termId, pin) {
+  const record = await pinFor(studentId, termId);
   if (!record) return { ok: false, reason: 'No access PIN has been issued to you for this term. Please contact the school office.' };
   if (record.status === 'revoked') return { ok: false, reason: 'This result PIN has been revoked. Please contact the school office.' };
   if (String(record.pin).trim() !== String(pin || '').trim()) return { ok: false, reason: 'The result PIN you entered is not correct.' };
   if (record.status === 'active') {
-    run(`UPDATE result_pins SET status = 'used', used_at = datetime('now') WHERE id = ?`, record.id);
+    await run(`UPDATE result_pins SET status = 'used', used_at = datetime('now') WHERE id = ?`, record.id);
   }
   return { ok: true, record };
 }
@@ -353,7 +355,7 @@ function generatePin() {
 }
 
 function audit(user, action, details) {
-  run('INSERT INTO audit_log (user_id, actor, action, details) VALUES (?, ?, ?, ?)',
+  return run('INSERT INTO audit_log (user_id, actor, action, details) VALUES (?, ?, ?, ?)',
     user ? user.id : null, user ? `${user.name} (${user.role})` : 'system', action, details || null);
 }
 

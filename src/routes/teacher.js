@@ -7,7 +7,7 @@ const { requireRole } = require('../lib/auth');
 const router = express.Router();
 const teacherOnly = requireRole('teacher');
 
-function assignments(teacherId) {
+async function assignments(teacherId) {
   return all(
     `SELECT ta.id, ta.class_id, ta.subject_id, c.name AS class_name, s.name AS subject_name, s.code AS subject_code
        FROM teacher_assignments ta
@@ -18,27 +18,27 @@ function assignments(teacherId) {
   );
 }
 
-function teacherStats(teacherId, termId) {
+async function teacherStats(teacherId, termId) {
   if (!termId) return { entered: 0, total: 0, assignments: 0 };
-  const assignments_ = assignments(teacherId);
+  const assignments_ = await assignments(teacherId);
   let total = 0;
   let entered = 0;
   for (const a of assignments_) {
-    total += get('SELECT COUNT(*) AS n FROM students WHERE class_id = ? AND status = ?', a.class_id, 'active').n;
-    entered += get('SELECT COUNT(*) AS n FROM results WHERE class_id = ? AND subject_id = ? AND term_id = ? AND entered_by = ?',
-      a.class_id, a.subject_id, termId, teacherId).n;
+    total += Number((await get('SELECT COUNT(*) AS n FROM students WHERE class_id = ? AND status = ?', a.class_id, 'active')).n);
+    entered += Number((await get('SELECT COUNT(*) AS n FROM results WHERE class_id = ? AND subject_id = ? AND term_id = ? AND entered_by = ?',
+      a.class_id, a.subject_id, termId, teacherId)).n);
   }
   return { entered, total, assignments: assignments_.length };
 }
 
-router.get('/teacher', teacherOnly, (req, res) => {
-  const list = assignments(req.user.id);
-  const term = portal.getCurrentTerm();
-  const sessions = portal.allSessions();
-  const stats = teacherStats(req.user.id, term ? term.id : null);
+router.get('/teacher', teacherOnly, async (req, res) => {
+  const list = await assignments(req.user.id);
+  const term = await portal.getCurrentTerm();
+  const sessions = await portal.allSessions();
+  const stats = await teacherStats(req.user.id, term ? term.id : null);
   const termOptions = [];
   for (const s of sessions) {
-    for (const t of portal.termsForSession(s.id)) {
+    for (const t of await portal.termsForSession(s.id)) {
       termOptions.push({ ...t, session_name: s.name, session_status: s.status, archived: s.archived });
     }
   }
@@ -50,8 +50,8 @@ router.get('/teacher', teacherOnly, (req, res) => {
     stats,
     term,
     termOptions,
-    blocked: term ? portal.uploadBlockedReason({ ...term, session_status: portal.getCurrentSession()?.status, session_archived: 0 }) : 'No active term.',
-    recent: term ? all(
+    blocked: term ? portal.uploadBlockedReason({ ...term, session_status: (await portal.getCurrentSession())?.status, session_archived: 0 }) : 'No active term.',
+    recent: term ? await all(
       `SELECT r.*, st.full_name, st.reg_no, sub.name AS subject_name
          FROM results r JOIN students st ON st.id = r.student_id JOIN subjects sub ON sub.id = r.subject_id
         WHERE r.entered_by = ? AND r.term_id = ? ORDER BY r.updated_at DESC LIMIT 8`, req.user.id, term.id
@@ -60,12 +60,12 @@ router.get('/teacher', teacherOnly, (req, res) => {
 });
 
 /** Result entry screen: teachers must pick session + term (current preselected). */
-router.get('/teacher/results', teacherOnly, (req, res) => {
-  const list = assignments(req.user.id);
-  const sessions = portal.allSessions();
-  const currentTerm = portal.getCurrentTerm();
+router.get('/teacher/results', teacherOnly, async (req, res) => {
+  const list = await assignments(req.user.id);
+  const sessions = await portal.allSessions();
+  const currentTerm = await portal.getCurrentTerm();
   const termId = Number(req.query.term || (currentTerm ? currentTerm.id : 0));
-  const term = termId ? portal.getTerm(termId) : null;
+  const term = termId ? await portal.getTerm(termId) : null;
   const classId = Number(req.query.class || (list[0] ? list[0].class_id : 0));
   const subjectId = Number(req.query.subject || 0);
   const myAssignment = list.find((a) => a.class_id === classId && a.subject_id === subjectId)
@@ -75,8 +75,8 @@ router.get('/teacher/results', teacherOnly, (req, res) => {
   let students = [];
   let existing = {};
   if (term && classId && resolvedSubjectId) {
-    students = all(`SELECT * FROM students WHERE class_id = ? AND status = 'active' ORDER BY full_name`, classId);
-    for (const r of all('SELECT * FROM results WHERE class_id = ? AND subject_id = ? AND term_id = ?',
+    students = await all(`SELECT * FROM students WHERE class_id = ? AND status = 'active' ORDER BY full_name`, classId);
+    for (const r of await all('SELECT * FROM results WHERE class_id = ? AND subject_id = ? AND term_id = ?',
       classId, resolvedSubjectId, term.id)) {
       existing[r.student_id] = r;
     }
@@ -84,7 +84,7 @@ router.get('/teacher/results', teacherOnly, (req, res) => {
 
   const termOptions = [];
   for (const s of sessions) {
-    for (const t of portal.termsForSession(s.id)) {
+    for (const t of await portal.termsForSession(s.id)) {
       termOptions.push({ ...t, session_name: s.name, session_status: s.status, session_archived: s.archived });
     }
   }
@@ -111,15 +111,15 @@ router.get('/teacher/results', teacherOnly, (req, res) => {
   });
 });
 
-router.post('/teacher/results', teacherOnly, (req, res) => {
-  const term = portal.getTerm(Number(req.body.term_id));
+router.post('/teacher/results', teacherOnly, async (req, res) => {
+  const term = await portal.getTerm(Number(req.body.term_id));
   if (!term) { res.flash('danger', 'Select a valid academic session and term.'); return res.redirect('/teacher/results'); }
   const blocked = portal.uploadBlockedReason(term);
   if (blocked) { res.flash('danger', blocked); return res.redirect(`/teacher/results?term=${term.id}`); }
 
   const classId = Number(req.body.class_id);
   const subjectId = Number(req.body.subject_id);
-  const allowed = get('SELECT 1 AS ok FROM teacher_assignments WHERE teacher_id = ? AND class_id = ? AND subject_id = ?',
+  const allowed = await get('SELECT 1 AS ok FROM teacher_assignments WHERE teacher_id = ? AND class_id = ? AND subject_id = ?',
     req.user.id, classId, subjectId);
   if (!allowed) {
     res.flash('danger', 'You are not assigned to teach this subject in this class.');
@@ -135,7 +135,7 @@ router.post('/teacher/results', teacherOnly, (req, res) => {
 
   // Field names are flat (ca1_<studentId>) on purpose: nested numeric keys are
   // converted to arrays by the query-string parser and would mis-assign rows.
-  const roster = all(`SELECT * FROM students WHERE class_id = ? AND status = 'active'`, classId);
+  const roster = await all(`SELECT * FROM students WHERE class_id = ? AND status = 'active'`, classId);
   for (const student of roster) {
     const studentId = student.id;
     const raw = {
@@ -145,7 +145,7 @@ router.post('/teacher/results', teacherOnly, (req, res) => {
       exam: req.body[`exam_${studentId}`],
     };
     const untouched = Object.values(raw).every((v) => v === undefined || String(v).trim() === '');
-    const already = get('SELECT id FROM results WHERE student_id = ? AND subject_id = ? AND term_id = ?', studentId, subjectId, term.id);
+    const already = await get('SELECT id FROM results WHERE student_id = ? AND subject_id = ? AND term_id = ?', studentId, subjectId, term.id);
     if (untouched) continue; // never overwrite stored scores with blanks
     const ca1 = String(raw.ca1 || '').trim() === '' ? 0 : Number(raw.ca1);
     const ca2 = String(raw.ca2 || '').trim() === '' ? 0 : Number(raw.ca2);
@@ -164,7 +164,7 @@ router.post('/teacher/results', teacherOnly, (req, res) => {
     if (invalid) continue;
     if (ca1 + ca2 + ca3 + exam === 0 && !already) continue; // skip empty rows
     const { total, grade, grade_remark } = portal.deriveTotals({ ca1, ca2, ca3, exam });
-    run(
+    await run(
       `INSERT INTO results (student_id, class_id, subject_id, session_id, term_id, ca1, ca2, ca3, exam, total, grade, grade_remark,
          status, entered_by, submitted_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, datetime('now'), datetime('now'))
@@ -179,10 +179,10 @@ router.post('/teacher/results', teacherOnly, (req, res) => {
   }
 
   if (term.result_status === 'awaiting_upload') {
-    run(`UPDATE terms SET result_status = 'in_progress' WHERE id = ? AND result_status = 'awaiting_upload'`, term.id);
+    await run(`UPDATE terms SET result_status = 'in_progress' WHERE id = ? AND result_status = 'awaiting_upload'`, term.id);
   }
-  portal.refreshTermSummaries(term.id);
-  portal.audit(req.user, 'results_saved',
+  await portal.refreshTermSummaries(term.id);
+  await portal.audit(req.user, 'results_saved',
     `${saved} result(s) saved for ${term.session_name} ${term.name}, class #${classId}, subject #${subjectId}`);
 
   if (errors.length) {
@@ -194,50 +194,51 @@ router.post('/teacher/results', teacherOnly, (req, res) => {
 });
 
 /** Submit the class/subject set to the Principal for review. */
-router.post('/teacher/results/submit-review', teacherOnly, (req, res) => {
-  const term = portal.getTerm(Number(req.body.term_id));
+router.post('/teacher/results/submit-review', teacherOnly, async (req, res) => {
+  const term = await portal.getTerm(Number(req.body.term_id));
   if (!term) { res.flash('danger', 'Select a valid term.'); return res.redirect('/teacher/results'); }
   const blocked = portal.uploadBlockedReason(term);
   if (blocked) { res.flash('danger', blocked); return res.redirect(`/teacher/results?term=${term.id}`); }
-  const count = get(`SELECT COUNT(*) AS n FROM results WHERE term_id = ? AND entered_by = ? AND status = 'submitted'`, term.id, req.user.id).n;
+  const count = (await get(`SELECT COUNT(*) AS n FROM results WHERE term_id = ? AND entered_by = ? AND status = 'submitted'`, term.id, req.user.id)).n;
   if (!count) { res.flash('warn', 'You have no saved results in this term to submit.'); return res.redirect(`/teacher/results?term=${term.id}`); }
-  run(`UPDATE terms SET result_status = 'awaiting_review' WHERE id = ? AND result_status IN ('awaiting_upload','in_progress')`, term.id);
-  portal.audit(req.user, 'results_submitted_review', `${count} result(s) submitted for review — ${term.session_name} ${term.name}`);
+  await run(`UPDATE terms SET result_status = 'awaiting_review' WHERE id = ? AND result_status IN ('awaiting_upload','in_progress')`, term.id);
+  await portal.audit(req.user, 'results_submitted_review', `${count} result(s) submitted for review — ${term.session_name} ${term.name}`);
   res.flash('ok', `${count} result(s) submitted to the Principal for review.`);
   res.redirect(`/teacher/results?term=${term.id}`);
 });
 
-router.get('/teacher/classes', teacherOnly, (req, res) => {
-  const list = assignments(req.user.id);
-  const term = portal.getCurrentTerm();
-  const rows = list.map((a) => {
-    const students = get('SELECT COUNT(*) AS n FROM students WHERE class_id = ? AND status = ?', a.class_id, 'active').n;
-    const entered = term ? get('SELECT COUNT(*) AS n FROM results WHERE class_id = ? AND subject_id = ? AND term_id = ?',
-      a.class_id, a.subject_id, term.id).n : 0;
-    const avg = term ? get('SELECT ROUND(AVG(total),2) AS a FROM results WHERE class_id = ? AND subject_id = ? AND term_id = ?',
-      a.class_id, a.subject_id, term.id).a : null;
+router.get('/teacher/classes', teacherOnly, async (req, res) => {
+  const list = await assignments(req.user.id);
+  const term = await portal.getCurrentTerm();
+  const rows = await Promise.all(list.map(async (a) => {
+    const students = (await get('SELECT COUNT(*) AS n FROM students WHERE class_id = ? AND status = ?', a.class_id, 'active')).n;
+    const entered = term ? (await get('SELECT COUNT(*) AS n FROM results WHERE class_id = ? AND subject_id = ? AND term_id = ?',
+      a.class_id, a.subject_id, term.id)).n : 0;
+    const avg = term ? (await get('SELECT ROUND(AVG(total),2) AS a FROM results WHERE class_id = ? AND subject_id = ? AND term_id = ?',
+      a.class_id, a.subject_id, term.id)).a : null;
     return { ...a, students, entered, avg };
-  });
+  }));
   res.render('portal/teacher/classes', {
     layout: 'layouts/app', pageTitle: 'My Classes', topbarTitle: 'My Classes & Subjects', rows, term,
   });
 });
 
 /** Read-only preview of a student's sheet for the teacher's own classes. */
-router.get('/teacher/students/:id/result', teacherOnly, (req, res, next) => {
-  const student = get('SELECT * FROM students WHERE id = ?', Number(req.params.id));
+router.get('/teacher/students/:id/result', teacherOnly, async (req, res, next) => {
+  const student = await get('SELECT * FROM students WHERE id = ?', Number(req.params.id));
   if (!student) return next();
-  const assigned = get('SELECT 1 AS ok FROM teacher_assignments WHERE teacher_id = ? AND class_id = ?', req.user.id, student.class_id);
+  const assigned = await get('SELECT 1 AS ok FROM teacher_assignments WHERE teacher_id = ? AND class_id = ?', req.user.id, student.class_id);
   if (!assigned) {
     return res.status(403).render('error', {
       layout: 'layouts/app', pageTitle: 'Access denied', title: 'Access denied',
       message: 'You can only preview results for classes you teach.',
     });
   }
-  const termId = Number(req.query.term || (portal.getCurrentTerm() || {}).id || 0);
-  const term = portal.getTerm(termId);
+  const currentTerm = await portal.getCurrentTerm();
+  const termId = Number(req.query.term || (currentTerm || {}).id || 0);
+  const term = await portal.getTerm(termId);
   if (!term) return next();
-  const sheet = portal.buildSheet(student.id, term.id, { includeUnpublished: true });
+  const sheet = await portal.buildSheet(student.id, term.id, { includeUnpublished: true });
   return res.render('result/view', {
     layout: 'layouts/app',
     pageTitle: 'Result preview',

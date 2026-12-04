@@ -15,8 +15,8 @@ npm install
 npm start          # http://localhost:3000
 ```
 
-Requirements: **Node.js 22.5+** (the portal uses the built-in `node:sqlite` driver, so
-there is no native build step). No environment configuration is required.
+Requirements: **Node.js 22.5+**. Local development uses the built-in `node:sqlite`
+driver; Vercel uses Supabase Postgres when a Postgres connection variable is configured.
 
 Useful scripts:
 
@@ -24,14 +24,26 @@ Useful scripts:
 | --- | --- |
 | `npm start` | Start the portal on port 3000 (`PORT`/`HOST` env vars override) |
 | `npm run dev` | Start with `--watch` for development |
-| `npm run seed` | **Reset** the database to the initial deployment state |
+| `npm run seed` | Reset the local SQLite database to its initial development state |
 
-The SQLite database lives in `data/afasss.db` (ignored by Git). It is created and seeded
-automatically on first boot.
+The local SQLite database lives in `data/afasss.db` (ignored by Git). The schema is
+created automatically on first boot.
+
+### Supabase / Vercel
+
+Configure one of `POSTGRES_URL`, `POSTGRES_PRISMA_URL`, `POSTGRES_URL_NON_POOLING`, or
+`DATABASE_URL` in the deployment environment. The app applies additive, idempotent
+PostgreSQL schema migrations at startup. When the database has no users, configure
+`INITIAL_SUPERADMIN_EMAIL` and a 12+ character `INITIAL_SUPERADMIN_PASSWORD`; the
+production bootstrap creates only that SuperAdmin and the empty school catalogue.
+It does not create the local demo accounts or reset an existing database.
+
+`npm run seed` is for local SQLite development only; it does not wipe a Postgres
+database.
 
 ---
 
-## Initial deployment state (created automatically)
+## Local development seed state (created automatically)
 
 | Setting | Initial value |
 | --- | --- |
@@ -48,7 +60,10 @@ admissions or contact messages. The 2026/2027 First Term is current and active w
 result upload open and publication not started. The public sample result sheet uses
 empty sample data.
 
-## Test accounts
+## Local development test accounts
+
+These credentials are for the local SQLite seed only. They are not created in a
+production Supabase database and are hidden from the production login page.
 
 | Role | Name | Email | Password |
 | --- | --- | --- | --- |
@@ -139,5 +154,6 @@ Only results that have been **approved by the Principal**, **given a saved remar
 ## Tech notes
 
 * Express + EJS server-rendered pages, hand-written CSS (`public/css/app.css`).
-* `node:sqlite` storage, scrypt password hashing, cookie sessions stored in SQLite.
+* SQLite for local development and Supabase PostgreSQL in production; scrypt password
+  hashing and cookie sessions are stored in the selected database.
 * Every privileged action is written to an audit log visible to the SuperAdmin.
