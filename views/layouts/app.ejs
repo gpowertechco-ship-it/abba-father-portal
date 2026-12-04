@@ -26,7 +26,10 @@
         </div>
       </div>
       <div class="topbar__right">
-        <a class="btn btn--ghost btn--sm no-print" href="/">School Website</a>
+        <a class="btn btn--ghost btn--sm no-print topbar__website" href="/">School Website</a>
+        <form method="post" action="/logout" style="margin:0">
+          <button class="btn btn--ghost btn--sm" type="submit">Sign out</button>
+        </form>
         <div class="avatar" title="<%= currentUser ? currentUser.name : '' %>"><%= currentUser ? initials(currentUser.name) : '?' %></div>
       </div>
     </header>

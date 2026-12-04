@@ -582,6 +582,7 @@ table.data .actions { display: flex; gap: .35rem; flex-wrap: wrap; }
   .grid-4 { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 1fr; }
   .kv dd { margin-bottom: .4rem; }
+  .topbar__website { display: none; }
 }
 
 /* ==========================================================================
