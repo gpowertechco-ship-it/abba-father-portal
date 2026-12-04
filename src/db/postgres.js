@@ -445,10 +445,63 @@ async function migrate() {
   return seeded;
 }
 
-const ready = migrate();
-ready.catch((error) => {
+const MIGRATION_RETRY_DELAYS_MS = [250, 750, 1500];
+const READY_RETRY_COOLDOWN_MS = 5000;
+const TRANSIENT_CONNECTION_CODES = new Set([
+  'ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN', 'ECONNABORTED',
+]);
+let readyError = null;
+let retrying = null;
+let retryAfter = 0;
+
+function isRetryableInitializationError(error) {
+  const code = String(error && error.code || '');
+  const message = String(error && error.message || '');
+  return TRANSIENT_CONNECTION_CODES.has(code)
+    || code.startsWith('08')
+    || /Client network socket disconnected before secure TLS connection was established|socket hang up|connection terminated unexpectedly/i.test(message)
+    || (code === '23505' && /pg_type_typname_nsp_index/i.test(message));
+}
+
+async function initializeWithRetry() {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await migrate();
+    } catch (error) {
+      const delay = MIGRATION_RETRY_DELAYS_MS[attempt];
+      if (!isRetryableInitializationError(error) || delay === undefined) throw error;
+      console.warn(`Database initialization attempt ${attempt + 1} failed (${error.message}); retrying in ${delay}ms.`);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
+let ready = initializeWithRetry().catch((error) => {
+  readyError = error;
   console.error('Database initialization failed:', error.message);
+  throw error;
 });
+
+function ensureReady() {
+  if (!readyError) return ready;
+  if (retrying) return retrying;
+  if (Date.now() < retryAfter) return Promise.reject(readyError);
+  retryAfter = Date.now() + READY_RETRY_COOLDOWN_MS;
+  retrying = initializeWithRetry().then((result) => {
+    ready = Promise.resolve(result);
+    readyError = null;
+    retryAfter = 0;
+    retrying = null;
+    return result;
+  }, (error) => {
+    readyError = error;
+    retryAfter = Date.now() + READY_RETRY_COOLDOWN_MS;
+    retrying = null;
+    console.error('Database initialization retry failed:', error.message);
+    throw error;
+  });
+  return retrying;
+}
 
 const GRADE_SCALE = [
   { min: 70, grade: 'A1', remark: 'Excellent' },
@@ -481,6 +534,7 @@ function verifyPassword(password, stored) {
 module.exports = {
   db: sql, DB_FILE: null, all, get, run, tx,
   hashPassword: passwordHash, verifyPassword,
-  GRADE_SCALE, gradeFor, setting, SCHOOL_DEFAULTS, ready,
+  GRADE_SCALE, gradeFor, setting, SCHOOL_DEFAULTS,
+  get ready() { return ensureReady(); },
   get seeded() { return seeded; },
 };
