@@ -1,0 +1,20 @@
+<div class="pin-card card card--pad">
+  <div class="lock">🔒</div>
+  <h2>Result PIN Required</h2>
+  <p class="muted">
+    Enter the result access PIN issued to you for
+    <strong><%= term.session_name %> &middot; <%= term.name %></strong>.
+  </p>
+  <% if (error) { %><div class="alert alert--danger"><%= error %></div><% } %>
+  <form method="post" action="/student/results/<%= term.id %>/unlock">
+    <div class="field">
+      <input class="pin-input" name="pin" placeholder="0000-0000" autocomplete="off" required autofocus>
+      <div class="field-hint" style="text-align:center">PINs are issued by the SuperAdmin and are valid for one term.</div>
+    </div>
+    <button class="btn btn--block btn--gold" type="submit">Unlock My Result</button>
+  </form>
+  <p class="tiny muted" style="margin-top:1rem">
+    Lost your PIN? Call <a href="tel:<%= school.phone %>"><%= school.phone %></a> or visit the school bursary with your registration number.
+  </p>
+  <a class="btn btn--ghost btn--sm" href="/student/pins">View my PINs</a>
+</div>

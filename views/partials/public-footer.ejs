@@ -1,0 +1,48 @@
+<footer class="site-footer no-print">
+  <div class="site-footer__inner">
+    <div class="footer-brand">
+      <img src="/assets/Sec-Sch-logo.jpg" alt="<%= school.name %> logo">
+      <div>
+        <strong><%= school.name %></strong>
+        <div style="font-size:.85rem"><%= school.address %></div>
+        <div style="font-size:.85rem;margin-top:.35rem">
+          <a href="tel:<%= school.phone %>"><%= school.phone %></a><br>
+          <a href="mailto:<%= school.email %>"><%= school.email %></a>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h4>The School</h4>
+      <ul>
+        <li><a href="/about">About Us</a></li>
+        <li><a href="/academics">Academics</a></li>
+        <li><a href="/admissions">Admissions</a></li>
+        <li><a href="/news">News &amp; Events</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Result Portal</h4>
+      <ul>
+        <li><a href="/login">Student Login</a></li>
+        <li><a href="/login">Staff Login</a></li>
+        <li><a href="/contact">Result Enquiries</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Academic Session</h4>
+      <% if (currentTerm) { %>
+        <div style="font-size:.85rem;line-height:1.7">
+          <div><strong style="color:#fff"><%= currentSession ? currentSession.name : '' %></strong> · <%= currentTerm.name %></div>
+          <div>Session: <%= sessionStatusLabel(currentSession) %></div>
+          <div>Results: <%= resultStatusLabel(currentTerm) %></div>
+        </div>
+      <% } else { %>
+        <div style="font-size:.85rem">No active academic session.</div>
+      <% } %>
+    </div>
+  </div>
+  <div class="site-footer__bottom">
+    <span>© <%= year %> <%= school.name %>. All rights reserved.</span>
+    <span><%= school.motto %> · Mpama Egbu, Owerri, Imo State, Nigeria</span>
+  </div>
+</footer>

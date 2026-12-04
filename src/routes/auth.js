@@ -1,0 +1,94 @@
+'use strict';
+const express = require('express');
+const { get, run, verifyPassword, hashPassword } = require('../db');
+const { createSession, destroySession, homeFor } = require('../lib/auth');
+const portal = require('../lib/portal');
+
+const router = express.Router();
+
+router.get('/login', (req, res) => {
+  if (req.user) return res.redirect(homeFor(req.user));
+  res.render('public/login', {
+    layout: 'layouts/base',
+    pageTitle: 'Portal Login',
+    activeNav: '',
+    error: req.query.error || null,
+    next: req.query.next || '',
+  });
+});
+
+router.post('/login', (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  const next = req.body.next || '';
+  const user = get('SELECT * FROM users WHERE lower(email) = ?', email);
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    return res.status(401).render('public/login', {
+      layout: 'layouts/base',
+      pageTitle: 'Portal Login',
+      activeNav: '',
+      error: 'The email address or password you entered is incorrect.',
+      next,
+    });
+  }
+  if (user.status !== 'active') {
+    return res.status(403).render('public/login', {
+      layout: 'layouts/base',
+      pageTitle: 'Portal Login',
+      activeNav: '',
+      error: 'This account has been suspended. Please contact the school administrator.',
+      next,
+    });
+  }
+  createSession(res, user.id);
+  portal.audit(user, 'login', `Signed in as ${user.role}`);
+  if (next && next.startsWith('/')) return res.redirect(next);
+  return res.redirect(homeFor(user));
+});
+
+function logout(req, res) {
+  if (req.user) portal.audit(req.user, 'logout', 'Signed out');
+  destroySession(req, res);
+  res.redirect('/login');
+}
+router.post('/logout', logout);
+router.get('/logout', logout);
+
+router.get('/change-password', (req, res) => {
+  if (!req.user) return res.redirect('/login');
+  res.render('public/change-password', {
+    layout: 'layouts/app',
+    pageTitle: 'Change Password',
+    error: null,
+  });
+});
+
+router.post('/change-password', (req, res) => {
+  if (!req.user) return res.redirect('/login');
+  const { current_password: current, new_password: next, confirm_password: confirm } = req.body;
+  const user = get('SELECT * FROM users WHERE id = ?', req.user.id);
+  if (!verifyPassword(current, user.password_hash)) {
+    return res.status(400).render('public/change-password', {
+      layout: 'layouts/app', pageTitle: 'Change Password',
+      error: 'Your current password is not correct.',
+    });
+  }
+  if (!next || String(next).length < 8) {
+    return res.status(400).render('public/change-password', {
+      layout: 'layouts/app', pageTitle: 'Change Password',
+      error: 'The new password must be at least 8 characters long.',
+    });
+  }
+  if (next !== confirm) {
+    return res.status(400).render('public/change-password', {
+      layout: 'layouts/app', pageTitle: 'Change Password',
+      error: 'The new passwords do not match.',
+    });
+  }
+  run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(next), req.user.id);
+  portal.audit(req.user, 'password_changed', 'Password updated');
+  res.flash('ok', 'Your password has been updated successfully.');
+  res.redirect(`${homeFor(req.user)}/profile`.replace('/profile/profile', '/profile'));
+});
+
+module.exports = router;

@@ -1,0 +1,55 @@
+<div class="page-head">
+  <div>
+    <h2>Result History</h2>
+    <p>All result records for <%= student.full_name %> (<%= student.reg_no %>), grouped by academic session. Historical results from closed sessions remain available.</p>
+  </div>
+  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="/student/results">Current results</a></div>
+</div>
+
+<% const sessionNames = Object.keys(bySession); %>
+<% if (!sessionNames.length) { %>
+  <div class="card empty"><h3>No history yet</h3><p>Your result history builds up term by term.</p></div>
+<% } %>
+
+<% sessionNames.forEach((name) => { const terms = bySession[name]; const first = terms[0]; %>
+  <section class="card" style="margin-bottom:1.25rem">
+    <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.9rem">
+      <h3 style="margin:0"><%= name %> Academic Session</h3>
+      <span class="badge <%= first.session_status === 'current' ? 'badge--ok' : 'badge--neutral' %>">
+        <%= first.session_status === 'current' ? 'Current / Active' : 'Closed / Archived' %>
+      </span>
+      <% if (first.archived) { %><span class="badge badge--neutral">Archived</span><% } %>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr><th>Term</th><th class="num">Subjects</th><th class="num">Total Marks</th><th class="num">Average</th>
+            <th class="num">Position</th><th>Publication</th><th>Principal's Remark</th><th></th></tr>
+        </thead>
+        <tbody>
+          <% terms.forEach((t) => { const st = releaseState(student.id, { ...t, id: t.term_id }); const isOpen = unlocked.map(Number).includes(t.term_id); %>
+            <tr>
+              <td><strong><%= t.term_name %></strong></td>
+              <td class="num"><%= t.subjects %></td>
+              <td class="num"><%= t.total_marks || 0 %></td>
+              <td class="num"><%= t.average ? t.average + '%' : '—' %></td>
+              <td class="num"><%= t.class_position ? ordinal(t.class_position) : '—' %></td>
+              <td>
+                <% if (st.released) { %><span class="badge badge--ok">Published</span>
+                <% } else { %><span class="badge badge--neutral"><%= resultStatusLabel(t) %></span><% } %>
+              </td>
+              <td class="tiny muted" style="max-width:220px"><%= t.principal_remark || '—' %></td>
+              <td>
+                <% if (st.released) { %>
+                  <a class="btn btn--sm <%= isOpen ? '' : 'btn--ghost' %>" href="/student/results/<%= t.term_id %>"><%= isOpen ? 'View' : 'PIN' %></a>
+                <% } else { %>
+                  <span class="tiny muted">Locked</span>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% }); %>

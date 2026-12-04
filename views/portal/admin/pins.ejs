@@ -1,0 +1,75 @@
+<div class="page-head">
+  <div>
+    <h2>Result Access PINs</h2>
+    <p>Only the SuperAdmin can issue, reissue, reset or revoke result PINs.</p>
+  </div>
+</div>
+
+<form method="get" action="/admin/pins" class="card" style="margin-bottom:1.1rem">
+  <div class="field" style="margin:0;max-width:420px">
+    <label>Term</label>
+    <select name="term" onchange="this.form.submit()">
+      <% termOptions.forEach((t) => { %>
+        <option value="<%= t.id %>" <%= term && term.id === t.id ? 'selected' : '' %>><%= t.session_name %> — <%= t.name %> (<%= resultStatusLabel(t) %>)</option>
+      <% }); %>
+    </select>
+  </div>
+</form>
+
+<% if (term) { %>
+  <div class="split">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:.85rem 1.1rem;border-bottom:1px solid var(--line)"><strong>Issued PINs — <%= pins.length %></strong></div>
+      <div class="table-wrap" style="border:0;border-radius:0;max-height:560px;overflow:auto">
+        <table class="data">
+          <thead><tr><th>Student</th><th>Class</th><th>PIN</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <% pins.forEach((p) => { %>
+              <tr>
+                <td><strong><%= p.full_name %></strong><br><small class="muted"><%= p.reg_no %></small></td>
+                <td class="tiny"><%= p.class_name %></td>
+                <td><code style="font-weight:700;letter-spacing:.06em"><%= p.pin %></code></td>
+                <td>
+                  <% if (p.status === 'active') { %><span class="badge badge--ok">Active</span>
+                  <% } else if (p.status === 'used') { %><span class="badge badge--info">Used</span>
+                  <% } else { %><span class="badge badge--danger">Revoked</span><% } %>
+                </td>
+                <td>
+                  <div class="actions">
+                    <form method="post" action="/admin/pins/action"><input type="hidden" name="pin_id" value="<%= p.id %>">
+                      <input type="hidden" name="action" value="reissue"><button class="btn btn--sm btn--ghost">Reissue</button></form>
+                    <form method="post" action="/admin/pins/action"><input type="hidden" name="pin_id" value="<%= p.id %>">
+                      <input type="hidden" name="action" value="reset"><button class="btn btn--sm btn--ghost">Reset</button></form>
+                    <form method="post" action="/admin/pins/action"><input type="hidden" name="pin_id" value="<%= p.id %>">
+                      <input type="hidden" name="action" value="revoke"><button class="btn btn--sm btn--ghost">Revoke</button></form>
+                  </div>
+                </td>
+              </tr>
+            <% }); %>
+            <% if (!pins.length) { %><tr><td colspan="5" class="muted">No PINs issued for this term.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Issue New PINs</h3>
+      <p class="tiny muted"><%= students.length %> student(s) without a PIN for this term.</p>
+      <form method="post" action="/admin/pins/generate">
+        <input type="hidden" name="term_id" value="<%= term.id %>">
+        <div style="max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:.6rem">
+          <% students.forEach((s) => { %>
+            <label class="checkline" style="margin-bottom:.25rem">
+              <input type="checkbox" name="student_ids" value="<%= s.id %>">
+              <span class="tiny"><%= s.full_name %> <span class="muted">· <%= s.reg_no %> · <%= s.class_name %></span></span>
+            </label>
+          <% }); %>
+          <% if (!students.length) { %><span class="tiny muted">Every active student already has a PIN for this term.</span><% } %>
+        </div>
+        <button class="btn btn--sm" style="margin-top:.8rem" <%= students.length ? '' : 'disabled' %>>Generate selected PINs</button>
+      </form>
+      <hr>
+      <p class="tiny muted" style="margin-bottom:0">Each PIN unlocks one term for one student. PIN issuance is reserved for the SuperAdmin.</p>
+    </div>
+  </div>
+<% } %>

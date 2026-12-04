@@ -1,0 +1,47 @@
+<div class="page-head"><div><h2>Enquiries &amp; Applications</h2><p>Messages from the website contact form and admission applications.</p></div></div>
+
+<div class="split">
+  <div class="card">
+    <h3>Contact Messages</h3>
+    <div class="table-wrap" style="border:0;max-height:600px;overflow:auto">
+      <table class="data">
+        <thead><tr><th>From</th><th>Subject</th><th>Message</th><th></th></tr></thead>
+        <tbody>
+          <% messages.forEach((m) => { %>
+            <tr>
+              <td><strong><%= m.name %></strong><br><small class="muted"><%= m.email %><br><%= m.phone || '' %></small></td>
+              <td class="tiny"><%= m.subject %></td>
+              <td class="tiny"><%= m.message %><br><span class="muted"><%= fmtDate(m.created_at, { withTime: true }) %></span></td>
+              <td>
+                <% if (m.handled) { %><span class="badge badge--ok">Handled</span>
+                <% } else { %>
+                  <form method="post" action="/admin/enquiries/<%= m.id %>/handled"><button class="btn btn--sm btn--ghost">Mark handled</button></form>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+          <% if (!messages.length) { %><tr><td colspan="4" class="muted">No messages yet.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Admission Applications</h3>
+    <div class="table-wrap" style="border:0;max-height:600px;overflow:auto">
+      <table class="data">
+        <thead><tr><th>Applicant</th><th>Class</th><th>Guardian</th><th>Status</th></tr></thead>
+        <tbody>
+          <% admissions.forEach((a) => { %>
+            <tr>
+              <td><strong><%= a.applicant_name %></strong><br><small class="muted"><%= a.gender || '' %></small></td>
+              <td class="tiny"><%= a.class_applied %></td>
+              <td class="tiny"><%= a.guardian_name %><br><span class="muted"><%= a.guardian_phone %></span></td>
+              <td><span class="badge badge--warn"><%= a.status %></span></td>
+            </tr>
+          <% }); %>
+          <% if (!admissions.length) { %><tr><td colspan="4" class="muted">No applications yet.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

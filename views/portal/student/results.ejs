@@ -1,0 +1,58 @@
+<div class="page-head">
+  <div>
+    <h2>My Results</h2>
+    <p>Select a term to view your official result sheet. A result PIN is required for each published term.</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn--ghost btn--sm" href="/student/results/history">Result history</a>
+  </div>
+</div>
+
+<% if (!history.length) { %>
+  <div class="card empty">
+    <h3>No results recorded yet</h3>
+    <p>Once your teachers upload scores and the Principal publishes them, your results will appear here.</p>
+  </div>
+<% } else { %>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Academic Session</th><th>Term</th><th class="num">Subjects</th><th class="num">Average</th>
+          <th>Publication</th><th>Access</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% history.forEach((h) => { const st = releaseState(student.id, h); const isOpen = unlocked.map(Number).includes(h.id); %>
+          <tr>
+            <td><strong><%= h.session_name %></strong></td>
+            <td><%= h.name %></td>
+            <td class="num"><%= h.approved_count %></td>
+            <td class="num"><%= h.average ? h.average + '%' : '—' %></td>
+            <td>
+              <% if (st.released) { %><span class="badge badge--ok">Published</span>
+              <% } else { %><span class="badge badge--neutral"><%= resultStatusLabel(h) %></span><% } %>
+            </td>
+            <td>
+              <% if (!st.released) { %><span class="muted tiny">Awaiting release</span>
+              <% } else if (isOpen) { %><span class="badge badge--ok">Unlocked</span>
+              <% } else { %><span class="badge badge--warn">PIN required</span><% } %>
+            </td>
+            <td>
+              <a class="btn btn--sm <%= st.released ? '' : 'btn--ghost' %>" href="/student/results/<%= h.id %>">
+                <%= st.released ? (isOpen ? 'View sheet' : 'Enter PIN') : 'Details' %>
+              </a>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+
+<div class="alert alert--info" style="margin-top:1.25rem">
+  <strong>Result access rules</strong>
+  A result is only visible after (1) subject scores have been uploaded by teachers, (2) the Principal has approved
+  the results with a saved remark, (3) the results have been published for the term, and (4) you supply a valid
+  result access PIN for that term.
+</div>

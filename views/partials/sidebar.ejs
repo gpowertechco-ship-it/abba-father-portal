@@ -1,0 +1,75 @@
+<%
+const nav = [];
+const role = currentUser ? currentUser.role : '';
+if (role === 'student') {
+  nav.push({ section: 'My Academics' });
+  nav.push({ href: '/student', label: 'Overview', icon: '⌂', match: '/student' });
+  nav.push({ href: '/student/results', label: 'My Results', icon: '▤' });
+  nav.push({ href: '/student/results/history', label: 'Result History', icon: '⟲' });
+  nav.push({ href: '/student/pins', label: 'Result PINs', icon: '⚿' });
+  nav.push({ href: '/student/profile', label: 'My Profile', icon: '☺' });
+} else {
+  nav.push({ section: 'Overview' });
+  nav.push({ href: role === 'superadmin' ? '/admin' : (role === 'principal' ? '/principal' : '/teacher'), label: 'Dashboard', icon: '⌂', match: role === 'superadmin' ? '/admin' : (role === 'principal' ? '/principal' : '/teacher'), exact: true });
+  if (canManage) {
+    nav.push({ section: 'Academics' });
+    nav.push({ href: '/manage/sessions', label: 'Academic Sessions', icon: '⚑' });
+    nav.push({ href: '/manage/publication', label: 'Result Publication', icon: '⏻' });
+    nav.push({ href: '/principal/results', label: 'Result Review', icon: '✓', badge: pendingReviewCount });
+    nav.push({ href: '/principal/remark', label: "Principal's Remarks", icon: '✍' });
+  }
+  if (role === 'teacher') {
+    nav.push({ section: 'Teaching' });
+    nav.push({ href: '/teacher/results', label: 'Enter Results', icon: '✎' });
+    nav.push({ href: '/teacher/classes', label: 'My Classes', icon: '▤' });
+  }
+  if (can('students.view')) {
+    nav.push({ section: 'Records' });
+    nav.push({ href: '/manage/students', label: 'Students', icon: '☺' });
+    nav.push({ href: '/manage/classes', label: 'Classes & Subjects', icon: '◫' });
+  }
+  if (role === 'superadmin') {
+    nav.push({ section: 'Administration' });
+    nav.push({ href: '/admin/users', label: 'User Accounts', icon: '⚇' });
+    nav.push({ href: '/admin/pins', label: 'Result PINs', icon: '⚿' });
+    nav.push({ href: '/admin/permissions', label: 'Permissions', icon: '⚙' });
+    nav.push({ href: '/admin/audit', label: 'Activity Log', icon: '≡' });
+    nav.push({ href: '/admin/enquiries', label: 'Enquiries', icon: '✉' });
+  }
+}
+%>
+<aside class="sidebar no-print">
+  <a class="sidebar__brand" href="<%= role === 'student' ? '/student' : (role === 'principal' ? '/principal' : (role === 'superadmin' ? '/admin' : '/teacher')) %>" style="text-decoration:none">
+    <img src="/assets/Sec-Sch-logo.jpg" alt="<%= school.name %> logo">
+    <span>
+      <strong>ABBA FATHER</strong>
+      <span>Arts &amp; Science</span>
+    </span>
+  </a>
+  <div class="sidebar__nav">
+    <% if (currentTerm) { %>
+      <div class="sidebar__term-card">
+        <b><%= currentSession ? currentSession.name : '' %> · <%= currentTerm.name %></b>
+        <em><%= resultStatusLabel(currentTerm) %></em>
+      </div>
+    <% } %>
+    <% nav.forEach((item) => { %>
+      <% if (item.section) { %>
+        <div class="sidebar__section"><%= item.section %></div>
+      <% } else { %>
+        <a href="<%= item.href %>" class="<%= (item.exact ? currentPath === item.href : (currentPath === item.href || currentPath.startsWith(item.href + '/'))) ? 'active' : '' %>">
+          <span class="ico"><%= item.icon %></span>
+          <span><%= item.label %></span>
+          <% if (item.badge) { %><span class="badge badge--warn" style="margin-left:auto"><%= item.badge %></span><% } %>
+        </a>
+      <% } %>
+    <% }); %>
+  </div>
+  <div class="sidebar__foot">
+    <div class="who"><%= currentUser ? currentUser.name : '' %></div>
+    <div style="color:#8ba0b8;margin-bottom:.5rem"><%= role === 'student' ? 'Student' : (role === 'superadmin' ? 'Super Administrator' : (role === 'principal' ? 'Principal' : 'Subject Teacher')) %></div>
+    <form method="post" action="/logout">
+      <button class="btn btn--sm btn--ghost" style="width:100%;color:#c3d0e0;border-color:rgba(255,255,255,.2)">Sign out</button>
+    </form>
+  </div>
+</aside>

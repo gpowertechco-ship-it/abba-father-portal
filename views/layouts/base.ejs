@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= typeof pageTitle !== 'undefined' && pageTitle ? pageTitle + ' · ' + school.short : school.name %></title>
+  <meta name="description" content="<%= school.name %> — <%= school.address %> Official website and student result portal.">
+  <link rel="icon" href="/assets/Sec-Sch-logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="/css/app.css">
+  <%- typeof headExtra !== 'undefined' ? headExtra : '' %>
+</head>
+<body class="<%= typeof bodyClass !== 'undefined' ? bodyClass : '' %>">
+<%- include('../partials/watermark', { wmClass: 'school-watermark school-watermark--fixed' }) %>
+<% if (typeof flash !== 'undefined' && flash) { %>
+  <div class="flash no-print" style="padding:0 1.25rem;max-width:1180px;margin:1rem auto 0">
+    <div class="alert alert--<%= flash.type || 'info' %>"><strong><%= flash.title || '' %></strong><%= flash.message %></div>
+  </div>
+<% } %>
+<%- body %>
+</body>
+</html>

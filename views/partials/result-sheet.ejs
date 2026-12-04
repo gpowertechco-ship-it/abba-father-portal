@@ -1,0 +1,190 @@
+<%
+/**
+ * OFFICIAL AFASSS RESULT SHEET
+ * Reusable for every student, class, term and academic session.
+ * `sheet` is produced by portal.buildSheet(studentId, termId).
+ * Used identically for online viewing, browser printing and PDF export.
+ */
+const publishedOn = sheet.publishedAt ? fmtDate(sheet.publishedAt) : '—';
+const docRef = sheet.student.reg_no;
+%>
+<article class="result-sheet" id="official-result-sheet" aria-label="Official student result sheet">
+  <%# School crest watermark across the whole sheet (screen, print and PDF) %>
+  <div class="sheet-watermark" aria-hidden="true">
+    <% for (let i = 0; i < 9; i += 1) { %><span></span><% } %>
+  </div>
+  <div class="rs-frame">
+    <div class="rs-frame-inner">
+
+      <!-- ==================== A. SCHOOL HEADER ==================== -->
+      <header class="rs-header">
+        <img class="rs-logo" src="/assets/Sec-Sch-logo.jpg" alt="<%= school.name %> logo">
+        <div class="rs-heading">
+          <h1 class="rs-school"><%= school.name %></h1>
+          <p class="rs-address"><%= school.address %></p>
+          <p class="rs-contact">Tel: <%= school.phone %> &nbsp;&middot;&nbsp; Email: <%= school.email %></p>
+          <div class="rs-motto"><%= school.motto %></div>
+        </div>
+        <img class="rs-logo rs-logo--right" src="/assets/Sec-Sch-logo.jpg" alt="<%= school.name %> crest">
+      </header>
+      <hr class="rs-rule">
+      <div class="rs-title">
+        Student Terminal Result Report
+        <span><%= sheet.term.session_name %> Academic Session &middot; <%= sheet.term.name %></span>
+      </div>
+      <% if (sheet.isSample) { %><div style="text-align:right;color:#a3282c;font-weight:800;letter-spacing:.14em">SAMPLE</div><% } %>
+
+      <!-- ==================== B. STUDENT INFORMATION ==================== -->
+      <section class="rs-student" aria-label="Student information">
+        <div class="rs-student__row">
+          <span class="rs-student__label">Student Name</span>
+          <span class="rs-student__value"><%= sheet.student.full_name %></span>
+        </div>
+        <div class="rs-student__row">
+          <span class="rs-student__label">Registration No.</span>
+          <span class="rs-student__value"><%= sheet.student.reg_no %></span>
+        </div>
+        <div class="rs-student__row">
+          <span class="rs-student__label">Class</span>
+          <span class="rs-student__value"><%= sheet.student.class_name %></span>
+        </div>
+        <div class="rs-student__row">
+          <span class="rs-student__label">Term</span>
+          <span class="rs-student__value"><%= sheet.term.name %></span>
+        </div>
+        <div class="rs-student__row">
+          <span class="rs-student__label">Academic Session</span>
+          <span class="rs-student__value"><%= sheet.term.session_name %></span>
+        </div>
+        <div class="rs-student__row">
+          <span class="rs-student__label">Class Size</span>
+          <span class="rs-student__value"><%= sheet.classSize ? sheet.classSize + ' students' : '—' %></span>
+        </div>
+      </section>
+
+      <!-- ==================== C. ACADEMIC RESULT TABLE ==================== -->
+      <table class="rs-table" aria-label="Subject results">
+        <thead>
+          <tr>
+            <th style="width:6mm">#</th>
+            <th>Subject</th>
+            <th class="num" style="width:13mm">1st CA<br><small>(<%= marks.ca1 %>)</small></th>
+            <th class="num" style="width:13mm">2nd CA<br><small>(<%= marks.ca2 %>)</small></th>
+            <th class="num" style="width:13mm">3rd CA<br><small>(<%= marks.ca3 %>)</small></th>
+            <th class="num" style="width:14mm">Exam<br><small>(<%= marks.exam %>)</small></th>
+            <th class="num" style="width:14mm">Total</th>
+            <th style="width:12mm;text-align:center">Grade</th>
+            <th style="width:24mm">Remark</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (!sheet.rows.length) { %>
+            <tr class="empty-row"><td colspan="9"><%= sheet.isSample ? 'Sample copy — no student results recorded.' : 'No results recorded yet.' %></td></tr>
+          <% } %>
+          <% sheet.rows.forEach((r, i) => { %>
+            <tr>
+              <td><%= i + 1 %></td>
+              <td class="subject"><%= r.subject_name %></td>
+              <td class="num"><%= Number(r.ca1).toFixed(0) %></td>
+              <td class="num"><%= Number(r.ca2).toFixed(0) %></td>
+              <td class="num"><%= Number(r.ca3).toFixed(0) %></td>
+              <td class="num"><%= Number(r.exam).toFixed(0) %></td>
+              <td class="num" style="font-weight:700"><%= Number(r.total).toFixed(0) %></td>
+              <td class="grade-cell <%= gradeClass(r.grade) %>"><%= r.grade || '—' %></td>
+              <td class="remark-cell"><%= r.grade_remark || '—' %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+        <% if (sheet.rows.length) { %>
+        <tfoot>
+          <tr>
+            <td colspan="2">TOTAL / AVERAGE</td>
+            <td colspan="4" class="num"><%= sheet.totalMarks %> / <%= sheet.obtainable %> marks</td>
+            <td class="num"><%= sheet.totalMarks %></td>
+            <td class="grade-cell"><%= sheet.average %>%</td>
+            <td class="remark-cell"><%= sheet.subjectsOffered %> subjects</td>
+          </tr>
+        </tfoot>
+        <% } %>
+      </table>
+
+      <% if (!sheet.rows.length) { %>
+        <div style="flex:1"></div>
+      <% } %>
+
+      <!-- ==================== D. RESULT SUMMARY ==================== -->
+      <div class="rs-summary">
+        <div class="rs-box">
+          <div class="rs-box__head">Performance Summary</div>
+          <div class="rs-box__body">
+            <dl class="rs-kv">
+              <dt>Total Marks Obtained</dt><dd><%= sheet.subjectsOffered ? sheet.totalMarks + ' / ' + sheet.obtainable : '—' %></dd>
+              <dt>Overall Average</dt><dd class="highlight"><%= sheet.subjectsOffered ? sheet.average + '%' : '—' %></dd>
+              <dt>Number of Subjects Offered</dt><dd><%= sheet.subjectsOffered || '—' %></dd>
+              <dt>Class Position</dt><dd><%= sheet.position ? ordinal(sheet.position) + ' of ' + sheet.classSize : '—' %></dd>
+              <dt>Class Average</dt><dd><%= sheet.classAverage ? sheet.classAverage + '%' : '—' %></dd>
+              <dt>Date of Publication</dt><dd><%= publishedOn %></dd>
+              <dt>Report Reference</dt><dd style="font-size:7.6pt;font-family:var(--sans)"><%= docRef %></dd>
+            </dl>
+          </div>
+        </div>
+        <div class="rs-box">
+          <div class="rs-box__head">Grading System</div>
+          <div class="rs-legend__grid" style="border:0">
+            <% gradeScale.forEach((g) => { %>
+              <div class="rs-legend__item">
+                <b><%= g.grade %></b>
+                <span><%= g.min %>–<%= g.min === 70 ? 100 : g.min + 9 %> &middot; <%= g.remark %></span>
+              </div>
+            <% }); %>
+          </div>
+        </div>
+      </div>
+
+      <!-- Principal's general remark -->
+      <div class="rs-remark">
+        <div class="rs-remark__label">Principal's General Remark</div>
+        <div class="rs-remark__text"><%= sheet.remark %></div>
+      </div>
+
+      <!-- ==================== E. SIGNATURES ==================== -->
+      <div class="rs-notes">
+        <div class="rs-notes__label">Notes</div>
+        <ul>
+          <li>This report sheet is issued only after the Principal has approved and published the results for the term.</li>
+          <li>Scores comprise three continuous assessment components and one examination; grades are assigned automatically from the total score.</li>
+          <li>The result remains the property of the school and is valid only with the official school stamp.</li>
+          <li>Any erasure, alteration or unauthorised reproduction renders this document invalid.</li>
+        </ul>
+      </div>
+
+      <div class="rs-signatures">
+        <div class="rs-sign">
+          <div class="rs-sign__line"></div>
+          <div class="rs-sign__name"><%= sheet.student.full_name %></div>
+          <div class="rs-sign__role">Student</div>
+        </div>
+        <div class="rs-sign">
+          <div class="rs-sign__line"></div>
+          <div class="rs-sign__name">Form Master / Mistress</div>
+          <div class="rs-sign__role">Class Teacher</div>
+        </div>
+        <div class="rs-sign">
+          <div class="rs-sign__line"></div>
+          <div class="rs-sign__name"><%= school.principal %></div>
+          <div class="rs-sign__role"><%= school.principalTitle %> &amp; Signature</div>
+        </div>
+        <div class="rs-sign">
+          <div class="rs-sign__line"><span class="rs-stamp">Official School Stamp</span></div>
+          <div class="rs-sign__name">School Seal</div>
+          <div class="rs-sign__role">Office of the Principal</div>
+        </div>
+      </div>
+
+      <div class="rs-foot">
+        <span><b>Issued:</b> <%= publishedOn %> &middot; <b>Ref:</b> <%= docRef %></span>
+        <span>Verify at <%= school.email %> &middot; <%= school.phone %></span>
+      </div>
+    </div>
+  </div>
+</article>

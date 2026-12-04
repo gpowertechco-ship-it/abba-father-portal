@@ -1,0 +1,29 @@
+<div class="page-head">
+  <div><h2>My Classes &amp; Subjects</h2><p>Progress of result entry for <%= term ? term.name : 'the current term' %>.</p></div>
+</div>
+
+<% if (!rows.length) { %>
+  <div class="card empty"><h3>No assignments yet</h3><p>The school administrator will assign you to classes and subjects.</p></div>
+<% } else { %>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Class</th><th>Subject</th><th class="num">Students</th><th class="num">Entered</th><th class="num">Subject Average</th><th>Progress</th><th></th></tr></thead>
+      <tbody>
+        <% rows.forEach((r) => { const pct = r.students ? Math.round((r.entered / r.students) * 100) : 0; %>
+          <tr>
+            <td><strong><%= r.class_name %></strong></td>
+            <td><%= r.subject_name %></td>
+            <td class="num"><%= r.students %></td>
+            <td class="num"><%= r.entered %></td>
+            <td class="num"><%= r.avg != null ? r.avg : '—' %></td>
+            <td style="min-width:120px">
+              <div class="progress <%= pct === 100 ? 'progress--green' : '' %>"><span style="width:<%= pct %>%"></span></div>
+              <div class="tiny muted"><%= pct %>% complete</div>
+            </td>
+            <td><a class="btn btn--sm btn--ghost" href="/teacher/results?class=<%= r.class_id %>&subject=<%= r.subject_id %>">Open</a></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+<% } %>

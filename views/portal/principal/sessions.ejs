@@ -1,0 +1,220 @@
+<div class="page-head">
+  <div>
+    <h2>Academic Session Management</h2>
+    <p>Create sessions and terms, set the current session and term, close or archive completed sessions.</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn--ghost btn--sm" href="/principal">Dashboard</a>
+    <a class="btn btn--sm" href="#new-session">+ New Academic Session</a>
+  </div>
+</div>
+
+<% if (warnings && warnings.length) { %>
+  <div class="alert alert--warn">
+    <strong>Outstanding items in <%= selected.name %></strong>
+    <ul><% warnings.forEach((w) => { %><li><%= w.message %></li><% }); %></ul>
+    These items must be acknowledged before the session is closed.
+  </div>
+<% } %>
+
+<div class="split">
+  <div class="stack">
+    <!-- selected session dashboard -->
+    <% if (dashboard) { %>
+      <div class="card card--pad">
+        <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+          <h3 style="margin:0"><%= dashboard.session.name %> Academic Session</h3>
+          <span class="badge <%= sessionBadgeClass(dashboard.session) %>"><%= sessionStatusLabel(dashboard.session) %></span>
+          <% if (dashboard.session.archived) { %><span class="badge badge--neutral">Archived</span><% } %>
+          <% if (dashboard.currentTerm) { %><span class="badge <%= resultStatusBadgeClass(dashboard.currentTerm) %>"><%= dashboard.currentTerm.name %> — <%= resultStatusLabel(dashboard.currentTerm) %></span><% } %>
+        </div>
+        <div class="stats" style="margin:1.1rem 0 0;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+          <div class="stat stat--navy"><div class="stat__label">Students</div><div class="stat__value"><%= dashboard.studentCount %></div></div>
+          <div class="stat"><div class="stat__label">Subjects</div><div class="stat__value"><%= dashboard.subjectCount %></div></div>
+          <div class="stat"><div class="stat__label">Uploaded</div><div class="stat__value"><%= dashboard.uploaded %></div></div>
+          <div class="stat stat--amber"><div class="stat__label">Awaiting Review</div><div class="stat__value"><%= dashboard.awaitingReview %></div></div>
+          <div class="stat"><div class="stat__label">Approved</div><div class="stat__value"><%= dashboard.approved %></div></div>
+          <div class="stat stat--green"><div class="stat__label">Published</div><div class="stat__value"><%= dashboard.published %></div></div>
+        </div>
+      </div>
+    <% } %>
+
+    <!-- terms -->
+    <% if (selected) { %>
+      <div class="card card--pad">
+        <h3>Terms in <%= selected.name %></h3>
+        <% if (!dashboard.terms.length) { %>
+          <div class="empty"><h3>No terms yet</h3><p>Add First Term, Second Term and Third Term below.</p></div>
+        <% } %>
+        <% dashboard.terms.forEach((t) => { %>
+          <div class="card" id="term-<%= t.id %>" style="margin-bottom:.9rem;background:#fbfdff">
+            <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+              <strong style="font-family:var(--serif);font-size:1.05rem"><%= t.name %></strong>
+              <span class="badge <%= t.status === 'active' ? 'badge--ok' : 'badge--neutral' %>"><%= t.status === 'active' ? 'Active' : (t.status === 'closed' ? 'Closed' : 'Upcoming') %></span>
+              <span class="badge <%= resultStatusBadgeClass(t) %>"><%= resultStatusLabel(t) %></span>
+              <% if (t.is_current) { %><span class="badge badge--gold">Current Term</span><% } %>
+              <span class="badge <%= t.results_open ? 'badge--ok' : 'badge--neutral' %>">Upload window: <%= t.results_open ? 'Open' : 'Closed' %></span>
+              <span class="tiny muted" style="margin-left:auto"><%= fmtDateShort(t.start_date) %> – <%= fmtDateShort(t.end_date) %> &middot; <%= t.result_count %> entries</span>
+            </div>
+            <div class="btn-row" style="margin-top:.7rem">
+              <% if (!t.is_current && t.status !== 'closed') { %>
+                <form method="post" action="/manage/terms/<%= t.id %>"><input type="hidden" name="action" value="make-current"><button class="btn btn--sm">Set as current term</button></form>
+              <% } %>
+              <form method="post" action="/manage/terms/<%= t.id %>">
+                <input type="hidden" name="action" value="toggle-upload">
+                <button class="btn btn--sm btn--ghost"><%= t.results_open ? 'Close upload window' : 'Open upload window' %></button>
+              </form>
+              <% if (t.status !== 'closed') { %>
+                <form method="post" action="/manage/terms/<%= t.id %>" onsubmit="return confirm('Close <%= t.name %>? Results remain stored and accessible, but teachers can no longer submit scores.')">
+                  <input type="hidden" name="action" value="close"><button class="btn btn--sm btn--ghost">Close term</button>
+                </form>
+              <% } else { %>
+                <form method="post" action="/manage/terms/<%= t.id %>">
+                  <input type="hidden" name="action" value="reopen"><button class="btn btn--sm btn--ghost">Reopen term</button>
+                </form>
+              <% } %>
+              <a class="btn btn--sm btn--ghost" href="/manage/publication?session=<%= selected.id %>&term=<%= t.id %>">Publication</a>
+              <a class="btn btn--sm btn--ghost" href="/principal/remark?term=<%= t.id %>">Remarks</a>
+            </div>
+            <details style="margin-top:.6rem">
+              <summary class="tiny muted" style="cursor:pointer">Edit term dates</summary>
+              <form method="post" action="/manage/terms/<%= t.id %>" class="form-grid" style="margin-top:.6rem">
+                <div class="field"><label>Start date</label><input type="date" name="start_date" value="<%= t.start_date || '' %>"></div>
+                <div class="field"><label>End date</label><input type="date" name="end_date" value="<%= t.end_date || '' %>"></div>
+                <div class="full"><button class="btn btn--sm btn--ghost">Save dates</button></div>
+              </form>
+            </details>
+          </div>
+        <% }); %>
+
+        <h4 style="margin-top:1.25rem">Add a term</h4>
+        <form method="post" action="/manage/sessions/<%= selected.id %>/terms" class="form-grid">
+          <div class="field">
+            <label>Term</label>
+            <select name="name"><option>First Term</option><option>Second Term</option><option>Third Term</option></select>
+          </div>
+          <div class="field"><label>Start date</label><input type="date" name="start_date"></div>
+          <div class="field"><label>End date</label><input type="date" name="end_date"></div>
+          <div class="field" style="display:flex;align-items:flex-end"><button class="btn btn--sm">Add term</button></div>
+        </form>
+      </div>
+
+      <!-- session controls -->
+      <div class="card card--pad">
+        <h3>Session Controls — <%= selected.name %></h3>
+        <div class="grid grid-2" style="margin-top:.8rem">
+          <div class="card" style="background:#f6faf7;border-color:#cfe6d8">
+            <h4 style="margin-bottom:.35rem">Open this session</h4>
+            <p class="tiny muted">Makes <%= selected.name %> the single current academic session and sets a term as current.</p>
+            <form method="post" action="/manage/sessions/<%= selected.id %>/open">
+              <div class="field">
+                <label>Current term</label>
+                <select name="term_id">
+                  <% dashboard.terms.forEach((t) => { %>
+                    <option value="<%= t.id %>" <%= t.is_current ? 'selected' : '' %>><%= t.name %></option>
+                  <% }); %>
+                </select>
+              </div>
+              <button class="btn btn--sm btn--success">Open session</button>
+            </form>
+          </div>
+          <div class="card" style="background:#fdf6f6;border-color:#eccfcf">
+            <h4 style="margin-bottom:.35rem">Close this session</h4>
+            <p class="tiny muted">Closes all terms. Student records, uploaded scores, approved results and published results are preserved.</p>
+            <% if (warnings && warnings.length) { %>
+              <div class="alert alert--warn" style="padding:.5rem .7rem;font-size:.8rem">
+                <strong><%= warnings.length %> outstanding item(s)</strong>
+                <ul><% warnings.forEach((w) => { %><li><%= w.message %></li><% }); %></ul>
+              </div>
+            <% } %>
+            <form method="post" action="/manage/sessions/<%= selected.id %>/close"
+                  onsubmit="return confirm('Close the <%= selected.name %> academic session?\n\n<% if (warnings && warnings.length) { %><%= warnings.length %> outstanding result item(s) exist. <% } %>No student records, scores or published results will be deleted.')">
+              <input type="hidden" name="confirm" value="yes">
+              <button class="btn btn--sm btn--danger">Close session</button>
+            </form>
+            <form method="post" action="/manage/sessions/<%= selected.id %>/archive" style="margin-top:.5rem"
+                  onsubmit="return confirm('Archive <%= selected.name %>? Historical results remain viewable to students.')">
+              <input type="hidden" name="confirm" value="yes">
+              <button class="btn btn--sm btn--ghost">Archive session</button>
+            </form>
+          </div>
+        </div>
+
+        <details style="margin-top:1rem">
+          <summary class="tiny muted" style="cursor:pointer">Edit session details</summary>
+          <form method="post" action="/manage/sessions/<%= selected.id %>/update" class="form-grid" style="margin-top:.7rem">
+            <div class="field"><label>Session name</label><input name="name" value="<%= selected.name %>" required></div>
+            <div class="field"><label>Status</label>
+              <select name="status">
+                <option value="upcoming" <%= selected.status === 'upcoming' ? 'selected' : '' %>>Upcoming</option>
+                <option value="current" <%= selected.status === 'current' ? 'selected' : '' %>>Current / Active</option>
+                <option value="closed" <%= selected.status === 'closed' ? 'selected' : '' %>>Closed / Archived</option>
+              </select>
+            </div>
+            <div class="field"><label>Start date</label><input type="date" name="start_date" value="<%= selected.start_date %>"></div>
+            <div class="field"><label>End date</label><input type="date" name="end_date" value="<%= selected.end_date %>"></div>
+            <div class="field full"><label>Notes</label><textarea name="notes" style="min-height:70px"><%= selected.notes || '' %></textarea></div>
+            <div class="field full"><button class="btn btn--sm">Save changes</button></div>
+          </form>
+        </details>
+      </div>
+    <% } %>
+  </div>
+
+  <!-- right column -->
+  <div class="stack">
+    <div class="card" id="new-session">
+      <h3>Create Academic Session</h3>
+      <form method="post" action="/manage/sessions" style="margin-top:.7rem">
+        <div class="field">
+          <label for="name">Session Name</label>
+          <input id="name" name="name" placeholder="2027/2028" pattern="\d{4}/\d{4}" required>
+          <div class="field-hint">Format: 2027/2028</div>
+        </div>
+        <div class="field"><label for="start_date">Start Date</label><input id="start_date" type="date" name="start_date" required></div>
+        <div class="field"><label for="end_date">End Date</label><input id="end_date" type="date" name="end_date" required></div>
+        <div class="field">
+          <label for="status">Status</label>
+          <select id="status" name="status">
+            <option value="upcoming">Upcoming</option>
+            <option value="current">Current / Active</option>
+            <option value="closed">Closed / Archived</option>
+          </select>
+          <div class="field-hint">Only one session can be current at a time.</div>
+        </div>
+        <div class="checkline" style="margin-bottom:.9rem">
+          <input type="checkbox" id="create_terms" name="create_terms" value="yes" checked>
+          <label for="create_terms">Automatically create First, Second and Third Term</label>
+        </div>
+        <button class="btn btn--block">Create session</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>All Academic Sessions</h3>
+      <table class="data">
+        <thead><tr><th>Session</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% sessions.forEach((s) => { %>
+            <tr>
+              <td>
+                <strong><%= s.name %></strong>
+                <div class="tiny muted"><%= fmtDateShort(s.start_date) %> – <%= fmtDateShort(s.end_date) %></div>
+                <% if (s.archived) { %><span class="badge badge--neutral">Archived</span><% } %>
+              </td>
+              <td><span class="badge <%= sessionBadgeClass(s) %>"><%= sessionStatusLabel(s) %></span></td>
+              <td><a class="btn btn--sm btn--ghost" href="/manage/sessions?session=<%= s.id %>">Select</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="alert alert--info">
+      <strong>Rules enforced by the portal</strong>
+      Only one academic session is current at a time, and only one term within it is current.
+      Teachers cannot submit results into closed or archived terms. Closing a session never
+      deletes student records, uploaded scores, approved results or published results.
+    </div>
+  </div>
+</div>

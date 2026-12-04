@@ -1,0 +1,69 @@
+<%- include('../partials/public-header', { activeNav }) %>
+
+<section class="page-hero">
+  <div class="page-hero__media" aria-hidden="true"><img src="/assets/hero-img3.jpg" alt=""></div>
+  <div class="page-hero__inner">
+    <div class="hero__eyebrow">Contact</div>
+    <h1>Talk to the school office</h1>
+    <p><%= school.address %> &middot; <%= school.phone %> &middot; <%= school.email %></p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="split">
+    <div>
+      <h2>Send a message</h2>
+      <% if (sent) { %><div class="alert alert--ok"><strong>Message sent</strong>Thank you — the school office will respond shortly.</div><% } %>
+      <form method="post" action="/contact" class="card card--pad">
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">Your Name *</label>
+            <input id="name" name="name" required>
+          </div>
+          <div class="field">
+            <label for="email">Email Address *</label>
+            <input id="email" name="email" type="email" required>
+          </div>
+          <div class="field">
+            <label for="phone">Phone Number</label>
+            <input id="phone" name="phone" type="tel">
+          </div>
+          <div class="field">
+            <label for="subject">Subject</label>
+            <select id="subject" name="subject">
+              <option>General enquiry</option>
+              <option>Admissions</option>
+              <option>Result portal / PIN support</option>
+              <option>School fees</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label for="message">Message *</label>
+            <textarea id="message" name="message" required></textarea>
+          </div>
+        </div>
+        <button class="btn" type="submit">Send Message</button>
+      </form>
+    </div>
+    <div class="stack">
+      <div class="card card--pad">
+        <h3>Visit the school</h3>
+        <p class="muted" style="margin-bottom:.5rem"><%= school.address %></p>
+        <dl class="kv">
+          <dt>Telephone</dt><dd><a href="tel:<%= school.phone %>"><%= school.phone %></a></dd>
+          <dt>Email</dt><dd><a href="mailto:<%= school.email %>"><%= school.email %></a></dd>
+          <dt>Office hours</dt><dd>Mon – Fri, 8:00 a.m. – 4:00 p.m.</dd>
+        </dl>
+      </div>
+      <div class="card card--pad" style="background:var(--navy-50)">
+        <h3>Result PIN support</h3>
+        <p class="muted" style="font-size:.9rem;margin-bottom:0">
+          Lost your result PIN? Visit the school bursary with your registration number, or call
+          <a href="tel:<%= school.phone %>"><%= school.phone %></a> during office hours.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/public-footer') %>

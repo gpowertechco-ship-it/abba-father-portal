@@ -1,0 +1,101 @@
+<div class="page-head">
+  <div>
+    <h2>Result Review &amp; Approval</h2>
+    <p><%= term ? term.session_name + ' · ' + term.name : 'No term selected' %></p>
+  </div>
+  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="/manage/publication?term=<%= term ? term.id : '' %>">Publication control</a></div>
+</div>
+
+<form method="get" action="/principal/results" class="card" style="margin-bottom:1.1rem">
+  <div class="grid grid-2">
+    <div class="field" style="margin:0">
+      <label>Term</label>
+      <select name="term" onchange="this.form.submit()">
+        <% terms.forEach((t) => { %>
+          <option value="<%= t.id %>" <%= term && term.id === t.id ? 'selected' : '' %>>
+            <%= t.session_name %> — <%= t.name %> (<%= resultStatusLabel(t) %>)
+          </option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field" style="margin:0">
+      <label>Show</label>
+      <select name="status" onchange="this.form.submit()">
+        <option value="submitted" <%= status === 'submitted' ? 'selected' : '' %>>Awaiting review</option>
+        <option value="approved" <%= status === 'approved' ? 'selected' : '' %>>Approved</option>
+        <option value="published" <%= status === 'published' ? 'selected' : '' %>>Published</option>
+        <option value="rejected" <%= status === 'rejected' ? 'selected' : '' %>>Returned to teachers</option>
+      </select>
+    </div>
+  </div>
+</form>
+
+<% if (counts) { %>
+  <div class="stats">
+    <div class="stat"><div class="stat__label">Uploaded</div><div class="stat__value"><%= counts.uploaded %></div></div>
+    <div class="stat stat--amber"><div class="stat__label">Awaiting Review</div><div class="stat__value"><%= counts.awaitingReview %></div></div>
+    <div class="stat"><div class="stat__label">Approved</div><div class="stat__value"><%= counts.approved %></div></div>
+    <div class="stat stat--green"><div class="stat__label">Published</div><div class="stat__value"><%= counts.published %></div></div>
+  </div>
+<% } %>
+
+<% if (term) { %>
+  <form method="post" action="/principal/results/action">
+    <input type="hidden" name="term_id" value="<%= term.id %>">
+    <input type="hidden" name="return_status" value="<%= status %>">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:.85rem 1.1rem;border-bottom:1px solid var(--line);display:flex;gap:.6rem;flex-wrap:wrap;align-items:center">
+        <% if (status === 'submitted') { %>
+          <button class="btn btn--sm btn--success" name="action" value="approve-all"
+                  onclick="return confirm('Approve every submitted result for <%= term.name %>? Verify the scores first.')">
+            Approve all submitted results
+          </button>
+        <% } %>
+        <span class="tiny muted"><%= rows.length %> row(s) shown</span>
+      </div>
+      <div class="table-wrap" style="border:0;border-radius:0">
+        <table class="data">
+          <thead>
+            <tr>
+              <th style="width:34px"><input type="checkbox" onclick="document.querySelectorAll('.rowchk').forEach(c=>c.checked=this.checked)"></th>
+              <th>Student</th><th>Class</th><th>Subject</th>
+              <th class="num">CA1</th><th class="num">CA2</th><th class="num">CA3</th><th class="num">Exam</th>
+              <th class="num">Total</th><th>Grade</th><th>Teacher</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% rows.forEach((r) => { %>
+              <tr>
+                <td><input class="rowchk" type="checkbox" name="ids" value="<%= r.id %>"></td>
+                <td><strong><%= r.full_name %></strong><br><small class="muted"><%= r.reg_no %></small></td>
+                <td><%= r.class_name %></td>
+                <td class="tiny"><%= r.subject_name %></td>
+                <td class="num"><%= r.ca1 %></td><td class="num"><%= r.ca2 %></td><td class="num"><%= r.ca3 %></td>
+                <td class="num"><%= r.exam %></td>
+                <td class="num"><strong><%= r.total %></strong></td>
+                <td><span class="badge <%= r.grade === 'F9' ? 'badge--danger' : (['A1','B2','B3'].includes(r.grade) ? 'badge--ok' : 'badge--info') %>"><%= r.grade %> · <%= r.grade_remark %></span></td>
+                <td class="tiny muted"><%= r.teacher_name || '—' %></td>
+                <td></td>
+              </tr>
+            <% }); %>
+            <% if (!rows.length) { %><tr><td colspan="12" class="muted">No results in this category.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+      <% if (rows.length) { %>
+        <div style="padding:.85rem 1.1rem;border-top:1px solid var(--line);display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn btn--sm btn--success" name="action" value="approve">Approve selected</button>
+          <button class="btn btn--sm btn--ghost" name="action" value="reject"
+                  onclick="return confirm('Return the selected results to the subject teachers for correction?')">Return selected to teachers</button>
+        </div>
+      <% } %>
+    </div>
+  </form>
+<% } %>
+
+<div class="alert alert--info" style="margin-top:1.2rem">
+  <strong>Review workflow</strong>
+  Teacher upload → Principal review and approval → Principal's remark per student → Publication →
+  Student access with a valid result PIN. Students cannot see a result merely because a session is active
+  or because a teacher has submitted scores.
+</div>

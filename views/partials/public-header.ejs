@@ -1,0 +1,24 @@
+<header class="site-header no-print">
+  <div class="site-header__inner">
+    <a class="brand" href="/">
+      <img src="/assets/Sec-Sch-logo.jpg" alt="<%= school.name %> logo">
+      <span class="brand__text">
+        <span class="brand__name"><%= school.name %></span>
+        <span class="brand__sub"><%= school.address %></span>
+      </span>
+    </a>
+    <nav class="site-nav">
+      <a href="/" class="<%= activeNav === 'home' ? 'active' : '' %>">Home</a>
+      <a href="/about" class="<%= activeNav === 'about' ? 'active' : '' %>">About</a>
+      <a href="/academics" class="<%= activeNav === 'academics' ? 'active' : '' %>">Academics</a>
+      <a href="/admissions" class="<%= activeNav === 'admissions' ? 'active' : '' %>">Admissions</a>
+      <a href="/news" class="<%= activeNav === 'news' ? 'active' : '' %>">News</a>
+      <a href="/contact" class="<%= activeNav === 'contact' ? 'active' : '' %>">Contact</a>
+      <% if (currentUser) { %>
+        <a class="btn btn--ghost btn--sm" href="/dashboard">My Dashboard</a>
+      <% } else { %>
+        <a class="btn btn--sm" href="/login">Result Portal Login</a>
+      <% } %>
+    </nav>
+  </div>
+</header>

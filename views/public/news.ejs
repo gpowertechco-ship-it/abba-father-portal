@@ -1,0 +1,30 @@
+<%- include('../partials/public-header', { activeNav }) %>
+
+<section class="page-hero">
+  <div class="page-hero__media" aria-hidden="true"><img src="/assets/hero-img2.jpg" alt=""></div>
+  <div class="page-hero__inner">
+    <div class="hero__eyebrow">News &amp; Events</div>
+    <h1>School notices and announcements</h1>
+    <p>Updates from the school community.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="grid grid-2">
+    <% announcements.forEach((a) => { %>
+      <article class="card card--pad">
+        <div style="display:flex;gap:.6rem;align-items:center;margin-bottom:.5rem">
+          <span class="badge badge--gold"><%= a.category %></span>
+          <small class="muted"><%= fmtDate(a.created_at) %></small>
+        </div>
+        <h3><%= a.title %></h3>
+        <p class="muted" style="margin-bottom:0"><%= a.body %></p>
+      </article>
+    <% }); %>
+    <% if (!announcements.length) { %>
+      <div class="card card--pad empty"><h3>No announcements yet</h3><p>There are no school notices or events to display yet.</p></div>
+    <% } %>
+  </div>
+</section>
+
+<%- include('../partials/public-footer') %>

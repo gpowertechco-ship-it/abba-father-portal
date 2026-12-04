@@ -1,0 +1,77 @@
+<%- include('../partials/public-header', { activeNav }) %>
+
+<section class="page-hero">
+  <div class="page-hero__media" aria-hidden="true"><img src="/assets/hero-img3.jpg" alt=""></div>
+  <div class="page-hero__inner">
+    <div class="hero__eyebrow">Academics</div>
+    <h1>Curriculum, classes and assessment</h1>
+    <p>
+        <% if (term) { %>
+          Current term: <strong><%= session ? session.name : '' %> &middot; <%= term.name %></strong> &middot; <%= resultStatusLabel(term) %>
+        <% } else { %>
+          No academic session is currently active.
+        <% } %>
+      </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section__head">
+    <div class="section__eyebrow">Assessment Structure</div>
+    <h2>How results are computed</h2>
+    <p class="section__lead">Every subject is scored out of 100 marks: three continuous assessment components and one examination.</p>
+  </div>
+  <div class="grid grid-4">
+    <div class="card center"><div class="stat__value"><%= marks.ca1 %></div><div class="stat__label">1st CA</div></div>
+    <div class="card center"><div class="stat__value"><%= marks.ca2 %></div><div class="stat__label">2nd CA</div></div>
+    <div class="card center"><div class="stat__value"><%= marks.ca3 %></div><div class="stat__label">3rd CA</div></div>
+    <div class="card center"><div class="stat__value"><%= marks.exam %></div><div class="stat__label">Examination</div></div>
+  </div>
+
+  <div class="split" style="margin-top:2.5rem">
+    <div>
+      <h2>Grading System</h2>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Grade</th><th>Score Range</th><th>Description</th></tr></thead>
+          <tbody>
+            <% gradeScale.forEach((g) => { %>
+              <tr>
+                <td><strong><%= g.grade %></strong></td>
+                <td><%= g.min %> – <%= g.min === 70 ? 100 : g.min + 9 %></td>
+                <td><%= g.remark %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2>Classes</h2>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Class</th><th>Level</th><th>Form Master</th></tr></thead>
+          <tbody>
+            <% classes.forEach((c) => { %>
+              <tr><td><strong><%= c.name %></strong></td><td><%= c.level %></td><td class="muted"><%= c.form_master || '—' %></td></tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <h2 style="margin-top:2.5rem">Subjects Offered</h2>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Subject</th><th>Code</th><th>Category</th></tr></thead>
+      <tbody>
+        <% subjects.forEach((s) => { %>
+          <tr><td><%= s.name %></td><td><code><%= s.code %></code></td><td class="muted"><%= s.category %></td></tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('../partials/public-footer') %>

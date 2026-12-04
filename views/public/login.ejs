@@ -1,0 +1,64 @@
+<div class="login-wrap">
+  <aside class="login-aside">
+    <div class="login-aside__photo" aria-hidden="true">
+      <img src="/assets/hero-img2.jpg" alt="">
+    </div>
+    <div class="login-aside__content">
+      <a href="/"><img src="/assets/Sec-Sch-logo.jpg" alt="<%= school.name %> logo"></a>
+      <h1><%= school.name %></h1>
+      <p><%= school.address %><br>Tel: <%= school.phone %> &middot; <%= school.email %></p>
+    </div>
+    <div class="login-aside__content">
+      <h3 style="color:#fff;font-size:.95rem;letter-spacing:.1em;text-transform:uppercase">Secure Result Portal</h3>
+      <ul>
+        <li>Students view official terminal result sheets online</li>
+        <li>Results are protected by a personal result access PIN</li>
+        <li>Only results approved and published by the Principal are released</li>
+        <li>Teachers upload CA and examination scores per session and term</li>
+        <li>Principals review, remark and publish results each term</li>
+      </ul>
+    </div>
+    <div class="login-aside__session login-aside__content">
+      <% if (currentTerm) { %>
+        Current: <strong style="color:#fff"><%= currentSession ? currentSession.name : '' %> &middot; <%= currentTerm.name %></strong>
+      <% } else { %>
+        No active academic session
+      <% } %>
+    </div>
+  </aside>
+  <main class="login-main">
+    <div class="login-form">
+      <a href="/" style="font-size:.82rem">← Back to school website</a>
+      <h2 style="margin-top:1rem">Portal Sign In</h2>
+      <p class="muted" style="font-size:.9rem">Use the credentials issued by the school office.</p>
+
+      <% if (error) { %>
+        <div class="alert alert--danger"><%= error %></div>
+      <% } %>
+
+      <form method="post" action="/login">
+        <input type="hidden" name="next" value="<%= next || '' %>">
+        <div class="field">
+          <label for="email">Email Address</label>
+          <input id="email" name="email" type="email" autocomplete="username" required placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
+        </div>
+        <button class="btn btn--block" type="submit">Sign in</button>
+      </form>
+
+      <div class="demo-creds">
+        <b>Test accounts (seeded at first deployment)</b>
+        <table>
+          <tr><td>SuperAdmin</td><td>superadmin@afasss.ng</td><td>Admin@2026</td></tr>
+          <tr><td>Principal</td><td>principal@afasss.ng</td><td>Principal@2026</td></tr>
+          <tr><td>Teacher</td><td>teacher@afasss.ng</td><td>Teacher@2026</td></tr>
+          <tr><td>Student</td><td>student@afasss.ng</td><td>Student@2026</td></tr>
+        </table>
+        <div style="margin-top:.5rem;color:var(--muted)">Result PINs are issued by the SuperAdmin and listed on the student's Result PINs page.</div>
+      </div>
+    </div>
+  </main>
+</div>

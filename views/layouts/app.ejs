@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle ? pageTitle + ' · ' + school.short : school.name %></title>
+  <link rel="icon" href="/assets/Sec-Sch-logo.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="/css/app.css">
+  <%- typeof headExtra !== 'undefined' ? headExtra : '' %>
+</head>
+<body>
+<%- include('../partials/watermark', { wmClass: 'school-watermark school-watermark--fixed' }) %>
+<div class="app">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <header class="topbar no-print">
+      <div>
+        <h1><%= typeof topbarTitle !== 'undefined' ? topbarTitle : pageTitle %></h1>
+        <div class="topbar__sub">
+          <% if (currentTerm) { %>
+            <%= currentSession ? currentSession.name : '' %> &middot; <%= currentTerm.name %> &middot;
+            <span class="badge <%= resultStatusBadgeClass(currentTerm) %>"><%= resultStatusLabel(currentTerm) %></span>
+          <% } else { %>
+            No active academic session
+          <% } %>
+        </div>
+      </div>
+      <div class="topbar__right">
+        <a class="btn btn--ghost btn--sm no-print" href="/">School Website</a>
+        <div class="avatar" title="<%= currentUser ? currentUser.name : '' %>"><%= currentUser ? initials(currentUser.name) : '?' %></div>
+      </div>
+    </header>
+    <main class="content">
+      <% if (flash) { %>
+        <div class="alert alert--<%= flash.type || 'info' %> no-print">
+          <% if (flash.title) { %><strong><%= flash.title %></strong><% } %>
+          <%= flash.message %>
+        </div>
+      <% } %>
+      <%- body %>
+    </main>
+  </div>
+</div>
+</body>
+</html>

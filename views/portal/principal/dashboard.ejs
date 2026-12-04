@@ -1,0 +1,161 @@
+<div class="page-head">
+  <div>
+    <h2>Academic Session Dashboard</h2>
+    <p><%= dashboard.session.name %> &middot; <%= term ? term.name : 'No current term' %> &middot; session started <%= fmtDate(dashboard.session.start_date) %></p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn--sm" href="/manage/sessions?session=<%= dashboard.session.id %>">Manage sessions</a>
+    <a class="btn btn--ghost btn--sm" href="/manage/publication?session=<%= dashboard.session.id %>&term=<%= term ? term.id : '' %>">Publication</a>
+  </div>
+</div>
+
+<% if (term && term.result_status === 'awaiting_upload') { %>
+  <div class="alert alert--warn">
+    <strong>Current Session – Awaiting Result Upload</strong>
+    <%= dashboard.session.name %> <%= term.name %> is active and its result upload window is open.
+    Teachers are yet to upload continuous assessment and examination scores.
+    <div style="margin-top:.5rem"><span class="badge badge--warn">Result Status: Awaiting Result Upload</span></div>
+  </div>
+<% } else if (term && term.result_status === 'in_progress') { %>
+  <div class="alert alert--info">
+    <strong>Result upload in progress</strong>
+    Some teachers have submitted scores for <%= term.name %>. Review them as soon as uploads are complete.
+  </div>
+<% } else if (term && term.result_status === 'awaiting_review') { %>
+  <div class="alert alert--info">
+    <strong>Awaiting Principal review</strong>
+    Teachers have submitted results for <%= term.name %>. <a href="/principal/results">Review results →</a>
+  </div>
+<% } else if (term && term.result_status === 'approved') { %>
+  <div class="alert alert--ok">
+    <strong>Results approved — not yet published</strong>
+    Results for <%= term.name %> are approved but hidden from students.
+    <a href="/manage/publication?session=<%= dashboard.session.id %>&term=<%= term.id %>">Publish results →</a>
+  </div>
+<% } else if (term && term.result_status === 'published') { %>
+  <div class="alert alert--ok">
+    <strong>Results published</strong>
+    <%= term.name %> results are visible to students after the SuperAdmin issues them a valid result PIN.
+  </div>
+<% } %>
+
+<div class="stats">
+  <div class="stat stat--navy">
+    <div class="stat__label">Academic Session</div>
+    <div class="stat__value" style="font-size:1.3rem"><%= dashboard.session.name %></div>
+    <div class="stat__meta"><span class="badge <%= sessionBadgeClass(dashboard.session) %>"><%= sessionStatusLabel(dashboard.session) %></span></div>
+  </div>
+  <div class="stat stat--gold">
+    <div class="stat__label">Current Term</div>
+    <div class="stat__value" style="font-size:1.3rem"><%= term ? term.name : '—' %></div>
+    <div class="stat__meta"><%= term ? resultStatusLabel(term) : 'Not set' %></div>
+  </div>
+  <div class="stat">
+    <div class="stat__label">Registered Students</div>
+    <div class="stat__value"><%= dashboard.studentCount %></div>
+    <div class="stat__meta">Active enrolments</div>
+  </div>
+  <div class="stat">
+    <div class="stat__label">Subjects</div>
+    <div class="stat__value"><%= dashboard.subjectCount %></div>
+    <div class="stat__meta">Offered this session</div>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <div class="stat__label">Results Uploaded</div>
+    <div class="stat__value"><%= dashboard.uploaded %></div>
+    <div class="stat__meta">All entries in this session</div>
+  </div>
+  <div class="stat stat--amber">
+    <div class="stat__label">Awaiting Review</div>
+    <div class="stat__value"><%= dashboard.awaitingReview %></div>
+    <div class="stat__meta"><a href="/principal/results?status=submitted">Review now →</a></div>
+  </div>
+  <div class="stat">
+    <div class="stat__label">Approved</div>
+    <div class="stat__value"><%= dashboard.approved %></div>
+    <div class="stat__meta">Cleared by the Principal</div>
+  </div>
+  <div class="stat stat--green">
+    <div class="stat__label">Published</div>
+    <div class="stat__value"><%= dashboard.published %></div>
+    <div class="stat__meta">Visible to students</div>
+  </div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h3>Upload Progress by Class &amp; Subject</h3>
+      <p class="tiny muted">Based on <%= term ? term.name : 'the current term' %>.</p>
+      <div class="table-wrap" style="border:0;max-height:420px;overflow:auto">
+        <table class="data">
+          <thead><tr><th>Class</th><th>Subject</th><th class="num">Entered</th><th>Progress</th></tr></thead>
+          <tbody>
+            <% teacherProgress.forEach((p) => { const pct = p.students ? Math.min(100, Math.round((p.entered / p.students) * 100)) : 0; %>
+              <tr>
+                <td><%= p.class_name %></td>
+                <td class="tiny"><%= p.subject_name %></td>
+                <td class="num"><%= p.entered %>/<%= p.students %></td>
+                <td style="min-width:110px">
+                  <div class="progress <%= pct === 100 ? 'progress--green' : '' %>"><span style="width:<%= pct %>%"></span></div>
+                </td>
+              </tr>
+            <% }); %>
+            <% if (!teacherProgress.length) { %><tr><td colspan="4" class="muted">No teacher assignments yet.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Terms in <%= dashboard.session.name %></h3>
+      <div class="table-wrap" style="border:0">
+        <table class="data">
+          <thead><tr><th>Term</th><th>Dates</th><th>Term Status</th><th>Result Status</th><th class="num">Entries</th></tr></thead>
+          <tbody>
+            <% dashboard.terms.forEach((t) => { %>
+              <tr>
+                <td><strong><%= t.name %></strong> <% if (t.is_current) { %><span class="badge badge--gold">Current</span><% } %></td>
+                <td class="tiny muted"><%= fmtDateShort(t.start_date) %> – <%= fmtDateShort(t.end_date) %></td>
+                <td><span class="badge <%= t.status === 'active' ? 'badge--ok' : 'badge--neutral' %>"><%= t.status === 'active' ? 'Active' : (t.status === 'closed' ? 'Closed' : 'Upcoming') %></span></td>
+                <td><span class="badge <%= resultStatusBadgeClass(t) %>"><%= resultStatusLabel(t) %></span></td>
+                <td class="num"><%= t.result_count %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top:.75rem"><a href="/manage/sessions?session=<%= dashboard.session.id %>">Open session management →</a></p>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Quick Actions</h3>
+      <div class="stack" style="margin-top:.75rem">
+        <a class="btn btn--ghost btn--sm" href="/principal/results?status=submitted">Review submitted results</a>
+        <a class="btn btn--ghost btn--sm" href="/principal/remark?term=<%= term ? term.id : '' %>">Write Principal's remarks</a>
+        <a class="btn btn--ghost btn--sm" href="/manage/publication?session=<%= dashboard.session.id %>&term=<%= term ? term.id : '' %>">Publish / unpublish results</a>
+        <a class="btn btn--ghost btn--sm" href="/manage/sessions">Create a new academic session</a>
+        <% if (can('students.create')) { %><a class="btn btn--ghost btn--sm" href="/manage/students">Register a student</a><% } %>
+      </div>
+    </div>
+    <div class="card">
+      <h3>All Academic Sessions</h3>
+      <table class="data">
+        <thead><tr><th>Session</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% sessions.forEach((s) => { %>
+            <tr>
+              <td><strong><%= s.name %></strong><% if (s.archived) { %> <span class="badge badge--neutral">Archived</span><% } %></td>
+              <td><span class="badge <%= sessionBadgeClass(s) %>"><%= sessionStatusLabel(s) %></span></td>
+              <td><a class="btn btn--sm btn--ghost" href="/manage/sessions?session=<%= s.id %>">Open</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

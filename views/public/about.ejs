@@ -1,0 +1,61 @@
+<%- include('../partials/public-header', { activeNav }) %>
+
+<section class="page-hero">
+  <div class="page-hero__media" aria-hidden="true"><img src="/assets/hero-img2.jpg" alt=""></div>
+  <div class="page-hero__inner">
+    <div class="hero__eyebrow">About the School</div>
+    <h1><%= school.name %></h1>
+    <p><%= school.motto %> — the three pillars on which every AFASSS student is formed.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="split">
+    <div>
+      <div class="section__eyebrow">Our History</div>
+      <h2>A school built for the whole child</h2>
+      <p>
+        <%= school.name %> was founded to provide affordable, high-quality secondary education
+        to the families of Mpama Egbu and the wider Owerri municipal area. The school combines a
+        rigorous academic programme in the Arts and the Sciences with intentional character
+        formation and service to the community.
+      </p>
+      <p>
+        Our Junior Secondary programme builds a strong foundation across core subjects, while the
+        Senior Secondary programme prepares students for the West African Senior School Certificate
+        Examination (WASSCE), NECO and JAMB.
+      </p>
+
+      <h3 style="margin-top:2rem">Our Vision</h3>
+      <p class="muted">To be a leading secondary school in Imo State, producing disciplined, articulate and academically excellent young people.</p>
+
+      <h3 style="margin-top:1.5rem">Our Mission</h3>
+      <p class="muted">To provide sound academic instruction, moral formation and practical skills in a safe environment, through dedicated teachers and transparent school management.</p>
+    </div>
+    <div class="stack">
+      <div class="card card--pad">
+        <h3>School Information</h3>
+        <dl class="kv" style="margin-top:.8rem">
+          <dt>Address</dt><dd><%= school.address %></dd>
+          <dt>Telephone</dt><dd><a href="tel:<%= school.phone %>"><%= school.phone %></a></dd>
+          <dt>Email</dt><dd><a href="mailto:<%= school.email %>"><%= school.email %></a></dd>
+          <dt>Motto</dt><dd><%= school.motto %></dd>
+          <dt>Principal</dt><dd><%= school.principal %></dd>
+          <% if (session) { %>
+            <dt>Session</dt><dd><%= session.name %> (<%= sessionStatusLabel(session) %>)</dd>
+          <% } %>
+        </dl>
+      </div>
+      <div class="card" style="background:var(--navy-800);color:#cfe0f0;border:0">
+        <h3 style="color:#fff">Core Values</h3>
+        <ul style="padding-left:1.1rem;font-size:.9rem;margin-bottom:0">
+          <li><strong style="color:var(--gold-400)">Knowledge</strong> — a life of learning</li>
+          <li><strong style="color:var(--gold-400)">Character</strong> — integrity and discipline</li>
+          <li><strong style="color:var(--gold-400)">Service</strong> — commitment to community</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/public-footer') %>

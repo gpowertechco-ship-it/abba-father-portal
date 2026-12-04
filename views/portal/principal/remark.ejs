@@ -1,0 +1,77 @@
+<div class="page-head">
+  <div>
+    <h2>Principal's Remarks &amp; Class Positions</h2>
+    <p><%= term ? term.session_name + ' · ' + term.name : 'No term selected' %> — a personal remark is required for each student before publication.</p>
+  </div>
+  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="/manage/publication?term=<%= term ? term.id : '' %>">Publication</a></div>
+</div>
+
+<form method="get" action="/principal/remark" class="card" style="margin-bottom:1.1rem">
+  <div class="grid grid-3">
+    <div class="field" style="margin:0">
+      <label>Term</label>
+      <select name="term" onchange="this.form.submit()">
+        <% terms.forEach((t) => { %>
+          <option value="<%= t.id %>" <%= term && term.id === t.id ? 'selected' : '' %>><%= t.session_name %> — <%= t.name %> (<%= resultStatusLabel(t) %>)</option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field" style="margin:0">
+      <label>Class</label>
+      <select name="class" onchange="this.form.submit()">
+        <option value="0">All classes</option>
+        <% classes.forEach((c) => { %>
+          <option value="<%= c.id %>" <%= classId === c.id ? 'selected' : '' %>><%= c.name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field" style="margin:0;display:flex;align-items:flex-end">
+      <noscript><button class="btn btn--sm btn--ghost">Apply</button></noscript>
+    </div>
+  </div>
+</form>
+
+<% if (term && term.result_status === 'published') { %>
+  <div class="alert alert--warn">
+    <strong>This term is already published</strong>
+    Remarks for published terms can be corrected from the publication page. Changes are recorded in the activity log.
+  </div>
+<% } %>
+
+<form method="post" action="/principal/remark">
+  <input type="hidden" name="term_id" value="<%= term ? term.id : '' %>">
+  <input type="hidden" name="class_id" value="<%= classId %>">
+  <div class="card" style="padding:0;overflow:hidden">
+    <div class="table-wrap" style="border:0;border-radius:0">
+      <table class="data">
+        <thead>
+          <tr><th>Student</th><th>Class</th><th class="num">Subjects</th><th class="num">Total</th><th class="num">Average</th>
+            <th class="num">Position</th><th style="min-width:280px">Principal's Remark</th></tr>
+        </thead>
+        <tbody>
+          <% students.forEach((s, i) => { %>
+            <tr>
+              <td><strong><%= s.full_name %></strong><br><small class="muted"><%= s.reg_no %></small></td>
+              <td><%= s.class_name %></td>
+              <td class="num"><%= s.subjects %></td>
+              <td class="num"><%= s.total_marks %></td>
+              <td class="num"><%= s.average ? s.average + '%' : '—' %></td>
+              <td class="num"><%= s.class_position ? ordinal(s.class_position) : '—' %></td>
+              <td>
+                <textarea name="remark_<%= s.id %>" rows="2" style="min-height:56px;font-size:.85rem"
+                  placeholder="<%= s.average >= 65 ? 'An excellent result. Keep up the good work.' : (s.average >= 50 ? 'A good result with room for improvement.' : 'Improvement is required next term.') %>"><%= s.principal_remark || '' %></textarea>
+              </td>
+            </tr>
+          <% }); %>
+          <% if (!students.length) { %><tr><td colspan="7" class="muted">No uploaded results for this term yet.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+    <% if (students.length) { %>
+      <div style="padding:.9rem 1.1rem;border-top:1px solid var(--line);display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+        <button class="btn btn--sm" <%= term && term.result_status === 'published' ? 'disabled' : '' %>>Save remarks</button>
+        <span class="tiny muted">Class positions are recomputed automatically from approved scores.</span>
+      </div>
+    <% } %>
+  </div>
+</form>

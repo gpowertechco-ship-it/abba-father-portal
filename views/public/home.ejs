@@ -1,0 +1,131 @@
+<%- include('../partials/public-header', { activeNav }) %>
+
+<section class="hero">
+  <div class="hero__media" aria-hidden="true">
+    <img src="/assets/hero-img1.jpg" alt="">
+    <img src="/assets/hero-img2.jpg" alt="">
+    <img src="/assets/hero-img3.jpg" alt="">
+  </div>
+  <div class="hero__inner">
+    <div>
+      <div class="hero__eyebrow">Mpama Egbu &middot; Owerri &middot; Imo State</div>
+      <h1>Forming scholars of knowledge, character and service.</h1>
+      <p class="lead">
+        <%= school.name %> is a Pentecostal-inspired secondary school offering a balanced
+        curriculum in the Arts and the Sciences, with a secure online result portal for
+        students, teachers and the school management.
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn--gold" href="/login">Access Result Portal</a>
+        <a class="btn btn--light" href="/admissions">Apply for Admission</a>
+        <a class="btn btn--light" href="/result/sample">See a Result Sheet</a>
+      </div>
+    </div>
+    <div class="hero__card">
+      <h3>Current Academic Session</h3>
+      <% if (currentTerm) { %>
+        <div class="hero__stat"><span>Academic Session</span><span><%= currentSession ? currentSession.name : '—' %></span></div>
+        <div class="hero__stat"><span>Current Term</span><span><%= currentTerm.name %></span></div>
+        <div class="hero__stat"><span>Session Status</span><span>Current / Active</span></div>
+        <div class="hero__stat"><span>Result Status</span><span><%= resultStatusLabel(currentTerm) %></span></div>
+        <div class="hero__stat"><span>Registered Students</span><span><%= dashboard ? dashboard.studentCount : '—' %></span></div>
+      <% } else { %>
+        <p style="color:#d6e2f0">No academic session is currently active. Please contact the school office.</p>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<div class="photo-strip">
+  <figure>
+    <img src="/assets/hero-img1.jpg" alt="AFASSS pupils at morning assembly">
+    <figcaption>Morning assembly in the school courtyard</figcaption>
+  </figure>
+  <figure>
+    <img src="/assets/hero-img2.jpg" alt="AFASSS students on parade">
+    <figcaption>Pupils at the daily flag and anthem ceremony</figcaption>
+  </figure>
+  <figure>
+    <img src="/assets/hero-img3.jpg" alt="AFASSS classroom in session">
+    <figcaption>Learning in progress in a bright, well-equipped classroom</figcaption>
+  </figure>
+</div>
+
+<section class="section">
+  <div class="section__head center">
+    <div class="section__eyebrow">Why AFASSS</div>
+    <h2>A complete secondary education, grounded in values</h2>
+    <p class="section__lead">From Junior Secondary through Senior Secondary, our students are prepared for national examinations and for life.</p>
+  </div>
+  <div class="grid grid-3">
+    <div class="card card--feature">
+      <div class="card__icon">✒</div>
+      <h3>Arts &amp; Humanities</h3>
+      <p class="muted">Literature-in-English, Government, Christian Religious Studies, Fine Arts and Languages taught by experienced subject teachers.</p>
+    </div>
+    <div class="card card--feature">
+      <div class="card__icon">⚗</div>
+      <h3>Sciences &amp; Mathematics</h3>
+      <p class="muted">Biology, Physics, Chemistry, Further Mathematics and Computer Studies supported by a newly commissioned science laboratory.</p>
+    </div>
+    <div class="card card--feature">
+      <div class="card__icon">▤</div>
+      <h3>Transparent Results</h3>
+      <p class="muted">Continuous assessment and examination scores are uploaded by teachers, reviewed by the Principal and published each term.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight" style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line);max-width:none">
+  <div style="max-width:1180px;margin:0 auto">
+    <div class="split">
+      <div>
+        <div class="section__eyebrow">News &amp; Events</div>
+        <h2>What is happening at school</h2>
+        <div class="stack" style="margin-top:1.25rem">
+          <% announcements.forEach((a) => { %>
+            <article class="card">
+              <div style="display:flex;gap:.6rem;align-items:center;margin-bottom:.35rem">
+                <span class="badge badge--gold"><%= a.category %></span>
+                <small class="muted"><%= fmtDate(a.created_at) %></small>
+              </div>
+              <h3 style="margin-bottom:.3rem"><%= a.title %></h3>
+              <p class="muted" style="margin:0;font-size:.9rem"><%= a.body.length > 190 ? a.body.slice(0, 190) + '…' : a.body %></p>
+            </article>
+          <% }); %>
+          <% if (!announcements.length) { %><p class="muted">No announcements yet.</p><% } %>
+        </div>
+        <p style="margin-top:1rem"><a class="btn btn--ghost btn--sm" href="/news">All news &amp; events →</a></p>
+      </div>
+      <div>
+        <div class="card card--pad">
+          <div class="section__eyebrow">Academics at a glance</div>
+          <h3>Our classes</h3>
+          <ul style="padding-left:1.1rem;font-size:.9rem;color:var(--muted)">
+            <% classes.forEach((c) => { %>
+              <li><strong style="color:var(--navy-800)"><%= c.name %></strong> — <%= c.level %> (<%= c.section %>)</li>
+            <% }); %>
+          </ul>
+          <hr>
+          <div class="section__eyebrow">Result Portal</div>
+          <p class="muted" style="font-size:.9rem">
+            Students sign in with their school account and a result access PIN to view,
+            print or download their official terminal result sheet as a PDF.
+          </p>
+          <a class="btn btn--block" href="/login">Sign in to the portal</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="grid grid-4">
+    <div class="card center"><div class="stat__value"><%= dashboard ? dashboard.studentCount : '—' %></div><div class="stat__label">Registered Students</div></div>
+    <div class="card center"><div class="stat__value"><%= dashboard ? dashboard.subjectCount : '16' %></div><div class="stat__label">Subjects Offered</div></div>
+    <div class="card center"><div class="stat__value">4</div><div class="stat__label">Classes &amp; Streams</div></div>
+    <div class="card center"><div class="stat__value">3</div><div class="stat__label">Terms Per Session</div></div>
+  </div>
+</section>
+
+<%- include('../partials/public-footer') %>

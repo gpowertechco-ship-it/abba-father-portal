@@ -1,0 +1,111 @@
+<div class="page-head">
+  <div><h2>Classes, Subjects &amp; Teacher Assignments</h2><p>Manage the curriculum each class offers and who teaches it.</p></div>
+</div>
+
+<div class="grid grid-2">
+  <% if (can('classes.create')) { %>
+    <div class="card card--pad">
+      <h3>Add a Class</h3>
+      <form method="post" action="/manage/classes" class="grid grid-2" style="margin-top:.8rem">
+        <div class="field" style="margin:0"><label>Class name</label><input name="name" required placeholder="JSS 3B"></div>
+        <div class="field" style="margin:0"><label>Level</label>
+          <select name="level" required><option>Junior Secondary</option><option>Senior Secondary</option></select>
+        </div>
+        <div class="field" style="margin:0"><label>Section</label><input name="section" required placeholder="B"></div>
+        <div class="field" style="margin:0"><label>Form master</label><input name="form_master"></div>
+        <div class="field full" style="margin:0"><button class="btn btn--sm">Create class</button></div>
+      </form>
+    </div>
+  <% } %>
+  <% if (can('subjects.create')) { %>
+    <div class="card card--pad">
+      <h3>Add a Subject</h3>
+      <form method="post" action="/manage/subjects" class="grid grid-2" style="margin-top:.8rem">
+        <div class="field" style="margin:0"><label>Subject name</label><input name="name" required></div>
+        <div class="field" style="margin:0"><label>Code (optional)</label><input name="code" maxlength="8" placeholder="Auto-generated"></div>
+        <div class="field" style="margin:0"><label>Category</label>
+          <select name="category"><option>Core</option><option>Junior</option><option>Senior</option><option>Elective</option><option>General</option></select>
+        </div>
+        <div class="field" style="margin:0"><label>Attach to class (optional)</label>
+          <select name="class_id"><option value="">Do not attach yet</option><% classes.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }); %></select>
+        </div>
+        <div class="field full" style="margin:0"><button class="btn btn--sm">Create subject</button></div>
+      </form>
+    </div>
+  <% } %>
+</div>
+
+<% if (!classes.length) { %>
+  <div class="card empty" style="margin-top:1.2rem"><h3>No classes yet</h3><p>An authorized user can add a class.</p></div>
+<% } %>
+<div class="grid grid-2">
+  <% classes.forEach((c) => { %>
+    <div class="card">
+      <div style="display:flex;gap:.6rem;align-items:center">
+        <h3 style="margin:0"><%= c.name %></h3>
+        <span class="badge badge--gold"><%= c.students %> students</span>
+      </div>
+      <p class="tiny muted"><%= c.level %> &middot; <%= c.section %> &middot; Form master: <%= c.form_master || '—' %></p>
+      <% if (can('classes.edit')) { %>
+        <details style="margin-bottom:.75rem">
+          <summary class="btn btn--sm btn--ghost" style="cursor:pointer">Edit class</summary>
+          <form method="post" action="/manage/classes/<%= c.id %>/update" class="grid grid-2" style="margin-top:.6rem">
+            <div class="field" style="margin:0"><label>Class name</label><input name="name" value="<%= c.name %>" required></div>
+            <div class="field" style="margin:0"><label>Level</label>
+              <select name="level"><option <%= c.level === 'Junior Secondary' ? 'selected' : '' %>>Junior Secondary</option><option <%= c.level === 'Senior Secondary' ? 'selected' : '' %>>Senior Secondary</option></select>
+            </div>
+            <div class="field" style="margin:0"><label>Section</label><input name="section" value="<%= c.section %>" required></div>
+            <div class="field" style="margin:0"><label>Form master</label><input name="form_master" value="<%= c.form_master || '' %>"></div>
+            <div class="field full" style="margin:0"><button class="btn btn--sm">Save class</button></div>
+          </form>
+        </details>
+      <% } %>
+      <table class="data" style="font-size:.85rem">
+        <tbody>
+          <% c.subjects.forEach((s) => { %>
+            <tr>
+              <td><%= s.name %> <small class="muted">(<%= s.code %>)</small></td>
+              <% if (can('classes.edit')) { %><td style="width:60px;text-align:right">
+                <form method="post" action="/manage/classes/<%= c.id %>/subjects/<%= s.id %>/remove">
+                  <button class="btn btn--sm btn--ghost">Remove</button>
+                </form>
+              </td><% } %>
+            </tr>
+          <% }); %>
+          <% if (!c.subjects.length) { %><tr><td class="muted">No subjects assigned.</td></tr><% } %>
+        </tbody>
+      </table>
+      <% if (can('classes.edit')) { const availableSubjects = subjects.filter((s) => !c.subjects.some((x) => x.id === s.id)); %>
+        <% if (availableSubjects.length) { %>
+          <form method="post" action="/manage/classes/<%= c.id %>/subjects" class="btn-row" style="margin-top:.7rem">
+            <select name="subject_id" style="width:auto;flex:1"><% availableSubjects.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %></option><% }); %></select>
+            <button class="btn btn--sm btn--ghost">Add subject</button>
+          </form>
+        <% } %>
+      <% } %>
+    </div>
+  <% }); %>
+</div>
+
+<% if (can('classes.edit')) { %>
+<div class="card card--pad" style="margin-top:1.5rem">
+  <h3>Assign a Teacher to a Class &amp; Subject</h3>
+  <% if (teachers.length && classes.length && subjects.length) { %>
+  <form method="post" action="/manage/assignments" class="grid grid-4" style="margin-top:.8rem">
+    <div class="field" style="margin:0">
+      <label>Teacher</label>
+      <select name="teacher_id"><% teachers.forEach((t) => { %><option value="<%= t.id %>"><%= t.name %></option><% }); %></select>
+    </div>
+    <div class="field" style="margin:0">
+      <label>Class</label>
+      <select name="class_id"><% classes.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }); %></select>
+    </div>
+    <div class="field" style="margin:0">
+      <label>Subject</label>
+      <select name="subject_id"><% subjects.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %></option><% }); %></select>
+    </div>
+    <div class="field" style="margin:0;display:flex;align-items:flex-end"><button class="btn btn--sm">Assign</button></div>
+  </form>
+  <% } else { %><p class="muted">Add at least one teacher, class and subject before creating assignments.</p><% } %>
+</div>
+<% } %>

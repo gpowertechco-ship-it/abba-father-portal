@@ -1,0 +1,126 @@
+<div class="page-head">
+  <div>
+    <h2>Result Publication Control</h2>
+    <p>Publication is managed separately for every term.</p>
+  </div>
+  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="/principal/remark?term=<%= term ? term.id : '' %>">Principal's remarks</a></div>
+</div>
+
+<form method="get" action="/manage/publication" class="card" style="margin-bottom:1.1rem">
+  <div class="grid grid-2">
+    <div class="field" style="margin:0">
+      <label>Academic Session</label>
+      <select name="session" onchange="this.form.submit()">
+        <% sessions.forEach((s) => { %>
+          <option value="<%= s.id %>" <%= session && session.id === s.id ? 'selected' : '' %>><%= s.name %> (<%= sessionStatusLabel(s) %>)</option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field" style="margin:0">
+      <label>Term</label>
+      <select name="term" onchange="this.form.submit()">
+        <% terms.forEach((t) => { %>
+          <option value="<%= t.id %>" <%= term && term.id === t.id ? 'selected' : '' %>><%= t.name %> — <%= resultStatusLabel(t) %></option>
+        <% }); %>
+      </select>
+    </div>
+  </div>
+</form>
+
+<% if (term) { %>
+  <div class="card card--pad" style="margin-bottom:1.1rem">
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center">
+      <h3 style="margin:0"><%= term.session_name %> — <%= term.name %></h3>
+      <span class="badge <%= term.status === 'active' ? 'badge--ok' : 'badge--neutral' %>"><%= term.status === 'active' ? 'Active term' : (term.status === 'closed' ? 'Term closed' : 'Upcoming term') %></span>
+      <span class="badge <%= resultStatusBadgeClass(term) %>"><%= resultStatusLabel(term) %></span>
+      <% if (term.published_at) { %><span class="badge badge--info">Published <%= fmtDate(term.published_at, { withTime: true }) %></span><% } %>
+    </div>
+
+    <div class="grid grid-3" style="margin-top:1.1rem">
+      <div class="card" style="background:#fbfdff"><div class="stat__label">Result Upload</div>
+        <div style="font-weight:700;color:var(--navy-800)"><%= term.results_open ? 'Open' : 'Closed' %></div>
+        <div class="tiny muted">Window controlled in session management</div>
+      </div>
+      <div class="card" style="background:#fbfdff"><div class="stat__label">Principal Review</div>
+        <div style="font-weight:700;color:var(--navy-800)">
+          <% if (counts.awaitingReview > 0) { %>Pending — <%= counts.awaitingReview %> awaiting<% } else { %>Complete<% } %>
+        </div>
+        <div class="tiny muted"><%= counts.approved %> approved · <%= counts.published %> published</div>
+      </div>
+      <div class="card" style="background:#fbfdff"><div class="stat__label">Student Visibility</div>
+        <div style="font-weight:700;color:var(--navy-800)"><%= term.result_status === 'published' ? 'Published' : 'Not Published' %></div>
+        <div class="tiny muted">A student cannot open a published result until the SuperAdmin has issued them a result PIN.</div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:1.1rem">
+      <form method="post" action="/manage/publication/term">
+        <input type="hidden" name="term_id" value="<%= term.id %>">
+        <input type="hidden" name="action" value="approve-ready">
+        <button class="btn btn--sm btn--ghost">Approve results with saved remarks</button>
+      </form>
+
+      <form method="post" action="/manage/publication/term"
+            onsubmit="return confirm('Publish <%= term.name %> results for <%= term.session_name %>?\n\nThe SuperAdmin must issue result PINs separately before students can access their results.')">
+        <input type="hidden" name="term_id" value="<%= term.id %>">
+        <input type="hidden" name="action" value="publish">
+        <button class="btn btn--sm btn--success" <%= term.result_status === 'published' ? 'disabled' : '' %>>Publish results</button>
+      </form>
+
+      <form method="post" action="/manage/publication/term"
+            onsubmit="return confirm('Withdraw publication for <%= term.name %>? Students will lose access immediately.')">
+        <input type="hidden" name="term_id" value="<%= term.id %>">
+        <input type="hidden" name="action" value="unpublish">
+        <button class="btn btn--sm btn--danger" <%= term.result_status === 'published' ? '' : 'disabled' %>>Unpublish</button>
+      </form>
+
+      <a class="btn btn--sm btn--ghost" href="/principal/results?term=<%= term.id %>">Review results</a>
+    </div>
+
+    <% if (counts.awaitingReview > 0) { %>
+      <div class="alert alert--warn" style="margin-top:1rem">
+        <strong><%= counts.awaitingReview %> result entr<%= counts.awaitingReview === 1 ? 'y is' : 'ies are' %> awaiting review</strong>
+        All results must be approved before the term can be published.
+      </div>
+    <% } %>
+  </div>
+
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="padding:.85rem 1.1rem;border-bottom:1px solid var(--line)">
+      <strong>Students with results in <%= term.name %></strong>
+    </div>
+    <div class="table-wrap" style="border:0;border-radius:0">
+      <table class="data">
+        <thead>
+          <tr><th>Student</th><th>Class</th><th class="num">Subjects</th><th class="num">Average</th><th class="num">Position</th>
+            <th class="num">Approved</th><th class="num">Pending</th><th>Remark</th><th>PIN</th><th></th></tr>
+        </thead>
+        <tbody>
+          <% students.forEach((s) => { %>
+            <tr>
+              <td><strong><%= s.full_name %></strong><br><small class="muted"><%= s.reg_no %></small></td>
+              <td><%= s.class_name %></td>
+              <td class="num"><%= s.subjects %></td>
+              <td class="num"><%= s.average ? s.average + '%' : '—' %></td>
+              <td class="num"><%= s.class_position ? ordinal(s.class_position) : '—' %></td>
+              <td class="num"><%= s.approved + s.published %></td>
+              <td class="num"><%= s.pending %></td>
+              <td class="tiny">
+                <% if (s.principal_remark) { %><span class="badge badge--ok">Saved</span>
+                <% } else { %><span class="badge badge--danger">Missing</span><% } %>
+              </td>
+              <td>
+                <% if (s.pin_status === 'active') { %><span class="badge badge--ok">Active</span>
+                <% } else if (s.pin_status === 'used') { %><span class="badge badge--info">Used</span>
+                <% } else if (s.pin_status === 'revoked') { %><span class="badge badge--danger">Revoked</span>
+                <% } else { %><span class="badge badge--neutral">None</span><% } %>
+              </td>
+              <td><a class="btn btn--sm btn--ghost" href="/principal/students/<%= s.id %>/preview?term=<%= term.id %>">Preview</a></td>
+            </tr>
+          <% }); %>
+          <% if (!students.length) { %><tr><td colspan="10" class="muted">No results uploaded for this term yet.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% } %>

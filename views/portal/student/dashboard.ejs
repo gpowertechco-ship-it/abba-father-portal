@@ -1,0 +1,112 @@
+<div class="page-head">
+  <div>
+    <h2>Welcome, <%= student.full_name.split(' ')[0] %></h2>
+    <p><%= student.reg_no %> &middot; <%= klass ? klass.name : '' %> &middot; <%= student.gender || '—' %></p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn--sm" href="/student/results">My Results</a>
+    <a class="btn btn--ghost btn--sm" href="/student/results/history">Result History</a>
+  </div>
+</div>
+
+<% if (currentTerm) { %>
+  <div class="alert alert--info">
+    <strong>
+      <%= currentSession ? currentSession.name : '' %> &middot; <%= currentTerm.name %> —
+      <span class="badge <%= resultStatusBadgeClass(currentTerm) %>"><%= resultStatusLabel(currentTerm) %></span>
+    </strong>
+    <% if (currentTerm.result_status === 'published') { %>
+      Your results for this term have been published. The SuperAdmin must issue your result PIN before you can open them.
+    <% } else { %>
+      Your results for this term are still being processed. Teachers upload scores, the Principal reviews them,
+      and results are published after approval. You will be notified once they are released.
+    <% } %>
+  </div>
+<% } %>
+
+<div class="stats">
+  <div class="stat stat--navy">
+    <div class="stat__label">Class</div>
+    <div class="stat__value" style="font-size:1.3rem"><%= klass ? klass.name : '—' %></div>
+    <div class="stat__meta"><%= klass ? klass.level : '' %></div>
+  </div>
+  <div class="stat stat--gold">
+    <div class="stat__label">Terms With Results</div>
+    <div class="stat__value"><%= history.length %></div>
+    <div class="stat__meta">Across all academic sessions</div>
+  </div>
+  <div class="stat">
+    <div class="stat__label">Result PIN Status</div>
+    <div class="stat__value" style="font-size:1.05rem">
+      <% const curPin = currentTerm ? history.find((h) => h.id === currentTerm.id) : null; %>
+      <% if (curPin && curPin.pin_status) { %><span class="badge badge--ok">Issued</span><% } else { %><span class="badge badge--neutral">Not issued</span><% } %>
+    </div>
+    <div class="stat__meta">Required to view each term's result</div>
+  </div>
+  <div class="stat">
+    <div class="stat__label">School</div>
+    <div class="stat__value" style="font-size:1.05rem"><%= school.motto %></div>
+    <div class="stat__meta"><%= school.address %></div>
+  </div>
+</div>
+
+<div class="split">
+  <div class="card">
+    <h3>Latest Results</h3>
+    <% const visible = history.filter((h) => h.approved_count > 0).slice(0, 4); %>
+    <% if (!visible.length) { %>
+      <div class="empty">
+        <h3>No published results</h3>
+        <p>No results recorded yet. Published results will appear here once they are released.</p>
+      </div>
+    <% } else { %>
+      <div class="table-wrap" style="border:0">
+        <table class="data">
+          <thead><tr><th>Session / Term</th><th class="num">Subjects</th><th class="num">Average</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <% visible.forEach((h) => { const st = releaseState(student.id, h); %>
+              <tr>
+                <td><strong><%= h.session_name %></strong><br><small class="muted"><%= h.name %></small></td>
+                <td class="num"><%= h.approved_count %></td>
+                <td class="num"><%= h.average ? h.average + '%' : '—' %></td>
+                <td>
+                  <% if (st.released) { %>
+                    <% if (unlocked.map(Number).includes(h.id)) { %><span class="badge badge--ok">Unlocked</span>
+                    <% } else { %><span class="badge badge--warn">PIN required</span><% } %>
+                  <% } else { %>
+                    <span class="badge badge--neutral">Not published</span>
+                  <% } %>
+                </td>
+                <td><a class="btn btn--sm <%= st.released ? '' : 'btn--ghost' %>" href="/student/results/<%= h.id %>">Open</a></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+    <p style="margin-top:1rem"><a href="/student/results">View all results →</a></p>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>My Details</h3>
+      <dl class="kv" style="grid-template-columns:100px 1fr;margin-top:.75rem">
+        <dt>Name</dt><dd><%= student.full_name %></dd>
+        <dt>Reg. No.</dt><dd><%= student.reg_no %></dd>
+        <dt>Class</dt><dd><%= klass ? klass.name : '—' %></dd>
+        <dt>Guardian</dt><dd><%= student.guardian_name || '—' %></dd>
+        <dt>Email</dt><dd style="font-size:.8rem"><%= currentUser.email %></dd>
+      </dl>
+      <a class="btn btn--ghost btn--sm btn--block" href="/student/profile" style="margin-top:.8rem">View profile</a>
+    </div>
+    <div class="card" style="border-left:3px solid var(--gold-500)">
+      <h3>How to view your result</h3>
+      <ol style="padding-left:1.1rem;font-size:.87rem;color:var(--muted);margin-bottom:0">
+        <li>Wait for the Principal to publish the term's results.</li>
+        <li>Open “My Results” and choose the term.</li>
+        <li>Enter the result PIN issued to you by the SuperAdmin.</li>
+        <li>View, print or download the official result sheet (PDF).</li>
+      </ol>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,92 @@
+<%- include('../partials/public-header', { activeNav }) %>
+
+<section class="page-hero">
+  <div class="page-hero__media" aria-hidden="true"><img src="/assets/hero-img1.jpg" alt=""></div>
+  <div class="page-hero__inner">
+    <div class="hero__eyebrow">Admissions</div>
+    <h1>Join the AFASSS family</h1>
+    <p>Admission into JSS 1 and SSS 1 is open. Complete the application form below and the school office will contact you.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="split">
+    <div id="apply">
+      <h2>Application Form</h2>
+      <% if (sent) { %>
+        <div class="alert alert--ok"><strong>Application received</strong>The school office will contact your guardian within three working days.</div>
+      <% } %>
+      <% if (error) { %>
+        <div class="alert alert--danger"><%= error %></div>
+      <% } %>
+      <form method="post" action="/admissions" class="card card--pad">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="applicant_name">Applicant's Full Name *</label>
+            <input id="applicant_name" name="applicant_name" required>
+          </div>
+          <div class="field">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender"><option value="">Select…</option><option>Male</option><option>Female</option></select>
+          </div>
+          <div class="field">
+            <label for="date_of_birth">Date of Birth</label>
+            <input id="date_of_birth" name="date_of_birth" type="date">
+          </div>
+          <div class="field">
+            <label for="class_applied">Class Applying For *</label>
+            <select id="class_applied" name="class_applied" required>
+              <option value="">Select…</option>
+              <% classes.forEach((c) => { %><option><%= c.name %></option><% }); %>
+              <option>JSS 1 (New intake)</option>
+              <option>SSS 1 (New intake)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="previous_school">Previous School</label>
+            <input id="previous_school" name="previous_school">
+          </div>
+          <div class="field">
+            <label for="guardian_name">Parent / Guardian Name *</label>
+            <input id="guardian_name" name="guardian_name" required>
+          </div>
+          <div class="field">
+            <label for="guardian_phone">Guardian Phone *</label>
+            <input id="guardian_phone" name="guardian_phone" type="tel" required placeholder="+234…">
+          </div>
+          <div class="field">
+            <label for="guardian_email">Guardian Email</label>
+            <input id="guardian_email" name="guardian_email" type="email">
+          </div>
+          <div class="field full">
+            <label for="address">Residential Address</label>
+            <input id="address" name="address">
+          </div>
+        </div>
+        <button class="btn" type="submit">Submit Application</button>
+      </form>
+    </div>
+    <div class="stack">
+      <div class="card card--pad">
+        <h3>Admission Requirements</h3>
+        <ul style="padding-left:1.1rem;font-size:.9rem;color:var(--muted)">
+          <li>Completed application form</li>
+          <li>Birth certificate or sworn declaration of age</li>
+          <li>Transfer certificate (for transfer applicants)</li>
+          <li>Two recent passport photographs</li>
+          <li>Entrance examination and interview</li>
+        </ul>
+      </div>
+      <div class="card card--pad">
+        <h3>Entrance Examination</h3>
+        <p class="muted" style="font-size:.9rem">
+          Entrance examinations hold on the last Saturday of every month at the school premises,
+          Mpama Egbu, Owerri. Applicants should arrive by 8:00 a.m. with a writing material.
+        </p>
+        <a class="btn btn--ghost btn--block btn--sm" href="tel:<%= school.phone %>">Call <%= school.phone %></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/public-footer') %>

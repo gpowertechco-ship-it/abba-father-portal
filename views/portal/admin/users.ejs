@@ -1,0 +1,53 @@
+<div class="page-head">
+  <div><h2>User Accounts</h2><p>Create and manage portal accounts for staff and students.</p></div>
+  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="#new-user">+ New account</a></div>
+</div>
+
+<div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th>Status</th><th>Created</th><th></th></tr></thead>
+    <tbody>
+      <% users.forEach((u) => { %>
+        <tr>
+          <td><strong><%= u.name %></strong></td>
+          <td class="tiny"><%= u.email %></td>
+          <td><span class="badge badge--info"><%= u.role %></span></td>
+          <td class="tiny"><%= u.phone || '—' %></td>
+          <td><span class="badge <%= u.status === 'active' ? 'badge--ok' : 'badge--danger' %>"><%= u.status %></span></td>
+          <td class="tiny muted"><%= fmtDate(u.created_at) %></td>
+          <td>
+            <div class="actions">
+              <% if (u.role === 'teacher') { %>
+                <a class="btn btn--sm btn--ghost" href="/admin/permissions?user=<%= u.id %>">Access</a>
+              <% } %>
+              <form method="post" action="/admin/users/<%= u.id %>/action">
+                <% if (u.status === 'active') { %>
+                  <input type="hidden" name="action" value="suspend"><button class="btn btn--sm btn--ghost">Suspend</button>
+                <% } else { %>
+                  <input type="hidden" name="action" value="activate"><button class="btn btn--sm btn--ghost">Activate</button>
+                <% } %>
+              </form>
+              <form method="post" action="/admin/users/<%= u.id %>/action" onsubmit="return confirm('Reset this user\'s password to AFASSS@2026?')">
+                <input type="hidden" name="action" value="reset-password"><button class="btn btn--sm btn--ghost">Reset password</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+</div>
+
+<div class="card card--pad" id="new-user" style="margin-top:1.5rem">
+  <h3>Create an Account</h3>
+  <form method="post" action="/admin/users" class="form-grid" style="margin-top:.8rem">
+    <div class="field"><label>Full Name *</label><input name="name" required></div>
+    <div class="field"><label>Email *</label><input type="email" name="email" required></div>
+    <div class="field"><label>Role</label>
+      <select name="role"><option value="teacher">Teacher</option><option value="principal">Principal</option><option value="superadmin">SuperAdmin</option><option value="student">Student</option></select>
+    </div>
+    <div class="field"><label>Phone</label><input name="phone"></div>
+    <div class="field"><label>Password *</label><input name="password" required minlength="8"></div>
+    <div class="field" style="display:flex;align-items:flex-end"><button class="btn btn--sm">Create account</button></div>
+  </form>
+</div>

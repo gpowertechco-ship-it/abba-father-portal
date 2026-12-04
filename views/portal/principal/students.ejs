@@ -1,0 +1,91 @@
+<div class="page-head">
+  <div><h2><%= createOnly ? 'Register Student' : 'Student Records' %></h2><p><%= can('students.create') ? 'Register students and maintain their class and guardian details.' : 'View and search student class and registration details.' %></p></div>
+  <% if (can('students.create')) { %><div class="btn-row"><a class="btn btn--ghost btn--sm" href="#add-student">+ Register student</a></div><% } %>
+</div>
+
+<% if (can('students.view')) { %>
+<form method="get" action="/manage/students" class="card" style="margin-bottom:1.1rem">
+  <div class="grid grid-3">
+    <div class="field" style="margin:0">
+      <label>Class</label>
+      <select name="class" onchange="this.form.submit()">
+        <option value="0">All classes</option>
+        <% classes.forEach((c) => { %><option value="<%= c.id %>" <%= classId === c.id ? 'selected' : '' %>><%= c.name %></option><% }); %>
+      </select>
+    </div>
+    <div class="field" style="margin:0">
+      <label>Search</label>
+      <input name="q" value="<%= q %>" placeholder="Name or registration number">
+    </div>
+    <div class="field" style="margin:0;display:flex;align-items:flex-end"><button class="btn btn--sm btn--ghost">Search</button></div>
+  </div>
+</form>
+
+<div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Student</th><th>Registration No.</th><th>Class</th><th>Gender</th><th>Guardian</th><th>Portal Account</th><th></th></tr></thead>
+    <tbody>
+      <% students.forEach((s) => { %>
+        <tr>
+          <td><strong><%= s.full_name %></strong></td>
+          <td><code><%= s.reg_no %></code></td>
+          <td><%= s.class_name %></td>
+          <td><%= s.gender || '—' %></td>
+          <td class="tiny"><%= s.guardian_name || '—' %><br><span class="muted"><%= s.guardian_phone || '' %></span></td>
+          <td class="tiny"><% if (s.email) { %><%= s.email %><% } else { %><span class="muted">None</span><% } %></td>
+          <td>
+            <div class="actions">
+              <% if (['principal', 'superadmin'].includes(currentUser.role)) { %><a class="btn btn--sm btn--ghost" href="/principal/students/<%= s.id %>/preview?term=<%= currentTerm ? currentTerm.id : '' %>">Result</a><% } %>
+              <% if (can('students.edit')) { %>
+              <details style="display:inline-block">
+                <summary class="btn btn--sm btn--ghost" style="cursor:pointer">Edit</summary>
+                <form method="post" action="/manage/students/<%= s.id %>/update" class="card" style="position:absolute;right:1rem;z-index:20;width:300px;box-shadow:var(--shadow)">
+                  <div class="field"><label>Full name</label><input name="full_name" value="<%= s.full_name %>"></div>
+                  <div class="field"><label>Class</label>
+                    <select name="class_id"><% classes.forEach((c) => { %><option value="<%= c.id %>" <%= s.class_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }); %></select>
+                  </div>
+                  <div class="field"><label>Guardian</label><input name="guardian_name" value="<%= s.guardian_name || '' %>"></div>
+                  <div class="field"><label>Guardian phone</label><input name="guardian_phone" value="<%= s.guardian_phone || '' %>"></div>
+                  <div class="field"><label>Status</label>
+                    <select name="status"><option <%= s.status === 'active' ? 'selected' : '' %>>active</option><option <%= s.status !== 'active' ? 'selected' : '' %>>inactive</option></select>
+                  </div>
+                  <button class="btn btn--sm">Save</button>
+                </form>
+              </details>
+              <% } %>
+            </div>
+          </td>
+        </tr>
+      <% }); %>
+      <% if (!students.length) { %><tr><td colspan="7" class="muted">No students match your filters.</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+<% } %>
+
+<% if (can('students.create')) { %><div class="card card--pad" id="add-student" style="margin-top:1.5rem">
+  <h3>Register a New Student</h3>
+  <form method="post" action="/manage/students" style="margin-top:.8rem">
+    <div class="form-grid">
+      <div class="field"><label>Full Name *</label><input name="full_name" required></div>
+      <div class="field"><label>Class *</label>
+        <select name="class_id" required><% classes.forEach((c) => { %><option value="<%= c.id %>"><%= c.name %></option><% }); %></select>
+      </div>
+      <div class="field"><label>Year of entry *</label><input type="number" name="entry_year" min="1000" max="9999" value="<%= defaultEntryYear %>" required></div>
+      <div class="field"><label>Registration Number</label><input name="reg_no" placeholder="AF/26/001"><small class="muted">Leave blank to auto-generate.</small></div>
+      <div class="field"><label>Gender</label><select name="gender"><option value="">—</option><option>Male</option><option>Female</option></select></div>
+      <div class="field"><label>Date of Birth</label><input type="date" name="date_of_birth"></div>
+      <div class="field"><label>Guardian Name</label><input name="guardian_name"></div>
+      <div class="field"><label>Guardian Phone</label><input name="guardian_phone"></div>
+      <div class="field"><label>Address</label><input name="address"></div>
+      <div class="field full">
+        <div class="checkline"><input type="checkbox" id="create_account" name="create_account" value="yes">
+          <label for="create_account">Create a student portal account</label></div>
+      </div>
+      <div class="field"><label>Account Email</label><input type="email" name="email" placeholder="student@example.com"></div>
+      <div class="field"><label>Temporary Password</label><input name="password" placeholder="Student@2026"></div>
+    </div>
+    <button class="btn">Register student</button>
+  </form>
+</div>
+<% } %>

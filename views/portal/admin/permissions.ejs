@@ -1,0 +1,40 @@
+<div class="page-head">
+  <div>
+    <h2>Access Permissions</h2>
+    <p>Grant record-management permissions to Principals and Teachers. SuperAdmin access is permanent.</p>
+  </div>
+  <% if (selectedId) { %><div class="btn-row"><a class="btn btn--ghost btn--sm" href="/admin/permissions">All staff</a></div><% } %>
+</div>
+
+<% if (!users.length) { %>
+  <div class="card empty"><h3>No matching staff accounts</h3><p>Create a Principal or Teacher account first.</p></div>
+<% } else { %>
+  <form method="post" action="/admin/permissions">
+    <input type="hidden" name="selected_user" value="<%= selectedId || '' %>">
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Account</th>
+            <% permissions.forEach((permission) => { %><th class="tiny"><%= permission.label %></th><% }); %>
+          </tr>
+        </thead>
+        <tbody>
+          <% users.forEach((user) => { const granted = grants.get(user.id); %>
+            <tr>
+              <td><strong><%= user.name %></strong><br><small class="muted"><%= user.email %> · <%= user.role %></small></td>
+              <% permissions.forEach((permission) => { const checked = user.role === 'superadmin' || granted.has(permission.key); %>
+                <td class="center">
+                  <input type="checkbox" name="permission_<%= user.id %>_<%= permission.key %>" value="yes"
+                    <%= checked ? 'checked' : '' %> <%= user.role === 'superadmin' ? 'disabled' : '' %>
+                    aria-label="<%= permission.label %> for <%= user.name %>">
+                </td>
+              <% }); %>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <button class="btn" style="margin-top:1rem">Save permissions</button>
+  </form>
+<% } %>

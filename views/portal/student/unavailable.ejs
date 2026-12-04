@@ -1,0 +1,18 @@
+<div class="page-head">
+  <div><h2>Result not available</h2><p><%= term.session_name %> &middot; <%= term.name %></p></div>
+  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="/student/results">← Back to results</a></div>
+</div>
+<div class="card card--pad" style="max-width:640px">
+  <div class="alert alert--warn">
+    <strong>These results have not been released</strong>
+    <%= state.reason %>
+  </div>
+  <p class="muted" style="font-size:.9rem">
+    Your teachers may already have uploaded scores for this term. Results become visible only after the
+    Principal completes the review and publishes them. Please check back later.
+  </p>
+  <div class="btn-row">
+    <a class="btn btn--ghost btn--sm" href="/student">Back to dashboard</a>
+    <a class="btn btn--ghost btn--sm" href="/student/results/history">Result history</a>
+  </div>
+</div>

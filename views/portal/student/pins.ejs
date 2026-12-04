@@ -1,0 +1,38 @@
+<div class="page-head">
+  <div>
+    <h2>Result Access PINs</h2>
+    <p>Each PIN unlocks one term's official result sheet. Keep them private.</p>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Academic Session</th><th>Term</th><th>PIN</th><th>Serial</th><th>Status</th><th>Result Status</th><th></th></tr></thead>
+    <tbody>
+      <% pins.forEach((p) => { %>
+        <tr>
+          <td><strong><%= p.session_name %></strong></td>
+          <td><%= p.term_name %></td>
+          <td><code style="font-size:.95rem;letter-spacing:.08em;font-weight:700"><%= p.pin %></code></td>
+          <td class="tiny muted"><%= p.serial %></td>
+          <td>
+            <% if (p.status === 'active') { %><span class="badge badge--ok">Active</span>
+            <% } else if (p.status === 'used') { %><span class="badge badge--info">Used</span>
+            <% } else { %><span class="badge badge--danger">Revoked</span><% } %>
+          </td>
+          <td><span class="badge badge--neutral"><%= resultStatusLabel({ status: 'active', result_status: p.result_status }) %></span></td>
+          <td><a class="btn btn--sm btn--ghost" href="/student/results/<%= p.term_id %>">Open result</a></td>
+        </tr>
+      <% }); %>
+      <% if (!pins.length) { %>
+        <tr><td colspan="7" class="muted">No result PINs have been issued to you yet.</td></tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>
+
+<div class="alert alert--warn" style="margin-top:1.25rem">
+  <strong>Keep your PIN safe</strong>
+  Do not share your PIN. A PIN is tied to your student record and to a specific term.
+  If a PIN is compromised, report it to the school office so that it can be revoked and reissued.
+</div>

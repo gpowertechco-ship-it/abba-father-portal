@@ -1,0 +1,93 @@
+<div class="page-head">
+  <div>
+    <h2>Welcome, <%= currentUser.name %></h2>
+    <p>Subject teacher &middot; <%= list.length %> class/subject assignment(s)</p>
+  </div>
+  <div class="btn-row">
+    <% if (can('students.create') && !can('students.view')) { %><a class="btn btn--ghost btn--sm" href="/manage/students/new">Register student</a><% } %>
+    <a class="btn btn--sm" href="/teacher/results">Enter results</a>
+  </div>
+</div>
+<% if (['students.view', 'students.create', 'students.edit', 'classes.create', 'classes.edit', 'subjects.create'].some((permission) => can(permission))) { %>
+  <div class="alert alert--info"><strong>Access granted by SuperAdmin</strong>Your account has additional record-management permissions.</div>
+<% } %>
+
+<% if (blocked) { %>
+  <div class="alert alert--warn"><strong>Result entry is currently closed</strong><%= blocked %></div>
+<% } else { %>
+  <div class="alert alert--ok"><strong>Result entry is open</strong>The upload window for <%= term.name %> is open. Scores you save are sent to the Principal for review.</div>
+<% } %>
+
+<div class="stats">
+  <div class="stat stat--navy">
+    <div class="stat__label">Current Term</div>
+    <div class="stat__value" style="font-size:1.15rem"><%= term ? term.name : '—' %></div>
+    <div class="stat__meta"><%= currentSession ? currentSession.name : 'No active session' %></div>
+  </div>
+  <div class="stat stat--gold">
+    <div class="stat__label">Result Status</div>
+    <div class="stat__value" style="font-size:1.05rem"><%= term ? resultStatusLabel(term) : '—' %></div>
+    <div class="stat__meta">Updated by the Principal</div>
+  </div>
+  <div class="stat">
+    <div class="stat__label">Entries Saved (this term)</div>
+    <div class="stat__value"><%= stats.entered %></div>
+    <div class="stat__meta">of <%= stats.total %> expected entries</div>
+  </div>
+  <div class="stat">
+    <div class="stat__label">My Assignments</div>
+    <div class="stat__value"><%= list.length %></div>
+    <div class="stat__meta">Class / subject combinations</div>
+  </div>
+</div>
+
+<div class="split">
+  <div class="card">
+    <h3>My Class &amp; Subject Assignments</h3>
+    <% if (!list.length) { %>
+      <div class="empty"><h3>No assignments</h3><p>Ask the school administrator to assign you to classes and subjects.</p></div>
+    <% } else { %>
+      <div class="table-wrap" style="border:0">
+        <table class="data">
+          <thead><tr><th>Class</th><th>Subject</th><th></th></tr></thead>
+          <tbody>
+            <% list.forEach((a) => { %>
+              <tr>
+                <td><strong><%= a.class_name %></strong></td>
+                <td><%= a.subject_name %> <small class="muted">(<%= a.subject_code %>)</small></td>
+                <td><a class="btn btn--sm btn--ghost" href="/teacher/results?class=<%= a.class_id %>&subject=<%= a.subject_id %>">Enter scores</a></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+  <div class="card">
+    <h3>Recent Entries</h3>
+    <% if (!recent.length) { %>
+      <p class="muted" style="font-size:.9rem">No entries saved for the current term yet.</p>
+    <% } else { %>
+      <table class="data">
+        <thead><tr><th>Student</th><th>Subject</th><th class="num">Total</th><th>Grade</th></tr></thead>
+        <tbody>
+          <% recent.forEach((r) => { %>
+            <tr>
+              <td><%= r.full_name %><br><small class="muted"><%= r.reg_no %></small></td>
+              <td class="tiny"><%= r.subject_name %></td>
+              <td class="num"><%= r.total %></td>
+              <td><span class="badge <%= r.status === 'submitted' ? 'badge--warn' : (r.status === 'published' ? 'badge--ok' : 'badge--info') %>"><%= r.grade %></span></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    <% } %>
+  </div>
+</div>
+
+<div class="alert alert--info" style="margin-top:1.25rem">
+  <strong>How result entry works</strong>
+  Choose the academic session and term (the current term is preselected), select your class and subject, then
+  enter 1st CA, 2nd CA, 3rd CA and examination scores. Totals and grades are calculated automatically.
+  Results are held for Principal review and only become visible to students after publication and PIN validation.
+</div>

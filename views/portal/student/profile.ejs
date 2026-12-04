@@ -1,0 +1,38 @@
+<div class="page-head">
+  <div><h2>My Profile</h2><p>Details on record at the school office.</p></div>
+  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="/change-password">Change password</a></div>
+</div>
+
+<div class="split">
+  <div class="card card--pad">
+    <h3>Student Information</h3>
+    <dl class="kv" style="margin-top:.8rem">
+      <dt>Full Name</dt><dd><%= student.full_name %></dd>
+      <dt>Registration No.</dt><dd><%= student.reg_no %></dd>
+      <dt>Class</dt><dd><%= klass ? klass.name + ' (' + klass.level + ')' : '—' %></dd>
+      <dt>Gender</dt><dd><%= student.gender || '—' %></dd>
+      <dt>Date of Birth</dt><dd><%= fmtDate(student.date_of_birth) %></dd>
+      <dt>Guardian</dt><dd><%= student.guardian_name || '—' %></dd>
+      <dt>Guardian Phone</dt><dd><%= student.guardian_phone || '—' %></dd>
+      <dt>Address</dt><dd><%= student.address || '—' %></dd>
+      <dt>Subjects Registered</dt><dd><%= subjectCount %></dd>
+    </dl>
+  </div>
+  <div class="stack">
+    <div class="card card--pad">
+      <h3>Portal Account</h3>
+      <dl class="kv" style="grid-template-columns:90px 1fr">
+        <dt>Email</dt><dd style="font-size:.82rem"><%= currentUser.email %></dd>
+        <dt>Phone</dt><dd><%= currentUser.phone || '—' %></dd>
+        <dt>Role</dt><dd>Student</dd>
+      </dl>
+    </div>
+    <div class="card card--pad">
+      <h3>Need a correction?</h3>
+      <p class="muted" style="font-size:.88rem;margin-bottom:.5rem">
+        Name, class and registration details can only be changed by the school office.
+      </p>
+      <a class="btn btn--ghost btn--sm btn--block" href="tel:<%= school.phone %>">Call <%= school.phone %></a>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,135 @@
+<div class="page-head">
+  <div>
+    <h2>Result Entry</h2>
+    <p>Enter continuous assessment and examination scores. Totals and grades are computed automatically.</p>
+  </div>
+</div>
+
+<form method="get" action="/teacher/results" class="card" style="margin-bottom:1.25rem">
+  <div class="grid grid-3" style="gap:1rem">
+    <div class="field" style="margin:0">
+      <label for="term">Academic Session &amp; Term</label>
+      <select id="term" name="term" onchange="this.form.submit()">
+        <% termOptions.forEach((t) => { %>
+          <option value="<%= t.id %>" <%= term && term.id === t.id ? 'selected' : '' %>
+            <%= t.status === 'closed' || t.session_archived ? 'data-closed="1"' : '' %>>
+            <%= t.session_name %> — <%= t.name %>
+            (<%= t.status === 'closed' || t.session_archived ? 'closed' : resultStatusLabel(t) %>)
+            <%= t.is_current ? '· CURRENT' : '' %>
+          </option>
+        <% }); %>
+      </select>
+      <div class="field-hint">The current active term is preselected automatically.</div>
+    </div>
+    <div class="field" style="margin:0">
+      <label for="class">Class</label>
+      <select id="class" name="class" onchange="this.form.submit()">
+        <% [...new Map(list.map((a) => [a.class_id, a])).values()].forEach((a) => { %>
+          <option value="<%= a.class_id %>" <%= classId === a.class_id ? 'selected' : '' %>><%= a.class_name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field" style="margin:0">
+      <label for="subject">Subject</label>
+      <select id="subject" name="subject" onchange="this.form.submit()">
+        <% list.filter((a) => a.class_id === classId).forEach((a) => { %>
+          <option value="<%= a.subject_id %>" <%= subjectId === a.subject_id ? 'selected' : '' %>><%= a.subject_name %></option>
+        <% }); %>
+      </select>
+    </div>
+  </div>
+  <noscript><button class="btn btn--sm btn--ghost" type="submit">Apply</button></noscript>
+</form>
+
+<% if (blocked) { %>
+  <div class="alert alert--warn"><strong>Result entry is closed for this term</strong><%= blocked %></div>
+<% } %>
+
+<% if (!term) { %>
+  <div class="card empty"><h3>No term selected</h3><p>Select an academic session and term above.</p></div>
+<% } else { %>
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="padding:.9rem 1.1rem;border-bottom:1px solid var(--line);display:flex;gap:.75rem;align-items:center;flex-wrap:wrap">
+      <strong><%= term.session_name %> &middot; <%= term.name %></strong>
+      <span class="badge <%= resultBadgeClass('submitted') %>">Entries below are “submitted” until the Principal reviews them</span>
+      <span style="margin-left:auto" class="tiny muted"><%= students.length %> student(s) in this class</span>
+    </div>
+    <form method="post" action="/teacher/results">
+      <input type="hidden" name="term_id" value="<%= term.id %>">
+      <input type="hidden" name="class_id" value="<%= classId %>">
+      <input type="hidden" name="subject_id" value="<%= subjectId %>">
+      <div class="table-wrap" style="border:0;border-radius:0">
+        <table class="data">
+          <thead>
+            <tr>
+              <th style="width:44px">#</th><th>Student</th><th>Reg. No.</th>
+              <th class="num" style="width:80px">1st CA<br><small>/<%= marks.ca1 %></small></th>
+              <th class="num" style="width:80px">2nd CA<br><small>/<%= marks.ca2 %></small></th>
+              <th class="num" style="width:80px">3rd CA<br><small>/<%= marks.ca3 %></small></th>
+              <th class="num" style="width:90px">Exam<br><small>/<%= marks.exam %></small></th>
+              <th class="num" style="width:70px">Total</th>
+              <th style="width:60px">Grade</th>
+              <th style="width:110px">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% students.forEach((s, i) => { const ex = existing[s.id] || {}; %>
+              <tr>
+                <td><%= i + 1 %></td>
+                <td><strong><%= s.full_name %></strong></td>
+                <td class="tiny muted"><%= s.reg_no %></td>
+                <% ['ca1', 'ca2', 'ca3', 'exam'].forEach((key) => { %>
+                  <td class="num">
+                    <input type="number" min="0" max="<%= marks[key] %>" step="1"
+                           name="<%= key %>_<%= s.id %>"
+                           value="<%= ex[key] != null ? Number(ex[key]) : '' %>"
+                           style="width:66px;text-align:right;padding:.35rem .4rem"
+                           <%= blocked ? 'disabled' : '' %>
+                           data-score data-student="<%= s.id %>">
+                  </td>
+                <% }); %>
+                <td class="num"><strong class="js-total" data-student="<%= s.id %>"><%= ex.total != null ? ex.total : '—' %></strong></td>
+                <td class="js-grade" data-student="<%= s.id %>"><%= ex.grade || '—' %></td>
+                <td>
+                  <% if (!ex.status) { %><span class="badge badge--neutral">Not entered</span>
+                  <% } else { %><span class="badge <%= resultBadgeClass(ex.status) %>"><%= ex.status === 'submitted' ? 'Submitted' : (ex.status === 'published' ? 'Published' : ex.status) %></span><% } %>
+                </td>
+              </tr>
+            <% }); %>
+            <% if (!students.length) { %><tr><td colspan="10" class="muted">No students in this class.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+      <div style="padding:1rem 1.1rem;display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line)">
+        <button class="btn" type="submit" <%= blocked ? 'disabled' : '' %>>Save Scores</button>
+        <span class="tiny muted">Total = 1st CA + 2nd CA + 3rd CA + Exam. Grade is assigned automatically.</span>
+      </div>
+    </form>
+  </div>
+
+  <% if (!blocked) { %>
+    <form method="post" action="/teacher/results/submit-review" style="margin-top:1rem">
+      <input type="hidden" name="term_id" value="<%= term.id %>">
+      <button class="btn btn--gold" type="submit">Submit My Entries to the Principal for Review</button>
+    </form>
+  <% } %>
+<% } %>
+
+<script>
+  // live totals + grade preview
+  const scale = <%- JSON.stringify(gradeScale) %>;
+  function gradeFor(total) { return scale.find(g => total >= g.min) || scale[scale.length - 1]; }
+  function recalc(studentId) {
+    const inputs = document.querySelectorAll('[data-score][data-student="' + studentId + '"]');
+    let total = 0;
+    inputs.forEach(i => { total += Number(i.value || 0); });
+    const cell = document.querySelector('.js-total[data-student="' + studentId + '"]');
+    const gcell = document.querySelector('.js-grade[data-student="' + studentId + '"]');
+    const any = [...inputs].some(i => i.value !== '');
+    if (cell) cell.textContent = any ? total : '—';
+    if (gcell) gcell.textContent = any ? gradeFor(total).grade : '—';
+  }
+  document.querySelectorAll('[data-score]').forEach(input => {
+    input.addEventListener('input', () => recalc(input.dataset.student));
+  });
+</script>
