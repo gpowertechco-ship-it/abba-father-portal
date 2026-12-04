@@ -85,6 +85,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1.25rem 0; }
   font-size: .88rem; font-weight: 600; text-decoration: none;
 }
 .site-nav a:hover { background: var(--navy-50); text-decoration: none; }
+.site-nav a.btn:not(.btn--ghost) { color: #fff; }
+.site-nav a.btn:not(.btn--ghost):hover { background: var(--navy-700); color: #fff; }
 .site-nav a.active { color: var(--gold-600); }
 .site-nav .btn { margin-left: .4rem; }
 
